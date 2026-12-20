@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { PlusIcon } from "@/components/ui/plus";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage } from "@/lib/format";
 import { policyApi, type PolicyRecord, type PolicyWrite } from "@/lib/policies";
 import {
   POLICY_TITLE_CHARACTER_LIMIT,
@@ -61,10 +61,6 @@ function rowFromRecord(policy: PolicyRecord, index: number): Row {
       index,
     },
   };
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message ? error.message : FALLBACK_ERROR_MESSAGE;
 }
 
 export function PolicyManager() {

@@ -9,23 +9,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ChevronLeftIcon } from "@/components/ui/chevron-left";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage, formatDate } from "@/lib/format";
 import { customerApi, type CustomerRecord } from "@/lib/customers";
 import { toast } from "@/lib/toast";
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message
-    ? error.message
-    : FALLBACK_ERROR_MESSAGE;
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (

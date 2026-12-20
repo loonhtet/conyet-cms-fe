@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ErrorState } from "@/components/error-state";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -13,25 +14,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage, formatDate } from "@/lib/format";
 import { formatKyat } from "@/lib/money";
 import type { OrderRecord } from "@/lib/order-validation";
 import { formatOrderNumber, orderApi } from "@/lib/orders";
 import { OrderStatusBadge } from "../orders/_components/order-status-badge";
 
 const LIMIT = 5;
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message ? error.message : FALLBACK_ERROR_MESSAGE;
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 export function PendingOrders() {
   const router = useRouter();
@@ -88,7 +77,7 @@ export function PendingOrders() {
           No orders waiting for review.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <ScrollArea className="rounded-xl border border-border bg-card shadow-sm [&_[data-slot=table-container]]:overflow-visible">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -137,7 +126,7 @@ export function PendingOrders() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </ScrollArea>
       )}
     </section>
   );

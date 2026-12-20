@@ -2,19 +2,11 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/error-state";
+import { ListPagination } from "@/components/list-pagination";
 import { Empty } from "@/components/ui/empty";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
 import { PlusIcon } from "@/components/ui/plus";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -33,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage, formatDate } from "@/lib/format";
 import { categoryApi, type CategoryRecord } from "@/lib/categories";
 import { productApi, type ProductRecord } from "@/lib/products";
 import { formatPrice } from "@/lib/product-validation";
@@ -41,38 +33,10 @@ import { formatPrice } from "@/lib/product-validation";
 const PAGE_SIZE = 10;
 const ALL_CATEGORIES = "all";
 
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message
-    ? error.message
-    : FALLBACK_ERROR_MESSAGE;
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 function defaultPrice(product: ProductRecord): string {
   const plan =
     product.plans.find((candidate) => candidate.isDefault) ?? product.plans[0];
   return plan ? formatPrice(plan.priceCents) : "—";
-}
-
-function getPageNumbers(current: number, total: number): Array<number | "ellipsis"> {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, index) => index + 1);
-  }
-  const pages: Array<number | "ellipsis"> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  if (start > 2) pages.push("ellipsis");
-  for (let page = start; page <= end; page += 1) pages.push(page);
-  if (end < total - 1) pages.push("ellipsis");
-  pages.push(total);
-  return pages;
 }
 
 export function ProductManager() {
@@ -139,11 +103,6 @@ export function ProductManager() {
     setCurrentPage(1);
     setCategoryId(value);
   }
-
-  const pageNumbers = useMemo(
-    () => getPageNumbers(safePage, totalPages),
-    [safePage, totalPages],
-  );
 
   return (
     <div className="flex flex-1 flex-col">
@@ -264,65 +223,8 @@ export function ProductManager() {
         )}
       </section>
 
-      {!loading && !loadError && pagination.totalPages > 1 ? (
-        <div className="sticky bottom-0 z-20 mt-auto -mx-5 -mb-8 border-t border-border bg-background/95 px-5 py-3 backdrop-blur-sm md:-mx-10 md:-mb-10 md:px-10">
-          <div className="flex w-full items-center justify-end">
-            <Pagination className="mx-0 w-auto justify-end">
-              <PaginationContent>
-                <PaginationItem>
-                  <PaginationPrevious
-                    href="#prev"
-                    aria-disabled={safePage <= 1}
-                    className={
-                      safePage <= 1 ? "pointer-events-none opacity-50" : undefined
-                    }
-                    onClick={(event) => {
-                      event.preventDefault();
-                      if (safePage > 1) changePage(safePage - 1);
-                    }}
-                  />
-                </PaginationItem>
-
-                {pageNumbers.map((item, index) =>
-                  item === "ellipsis" ? (
-                    <PaginationItem key={`ellipsis-${index}`}>
-                      <PaginationEllipsis />
-                    </PaginationItem>
-                  ) : (
-                    <PaginationItem key={item}>
-                      <PaginationLink
-                        href={`#page-${item}`}
-                        isActive={item === safePage}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          changePage(item);
-                        }}
-                      >
-                        {item}
-                      </PaginationLink>
-                    </PaginationItem>
-                  ),
-                )}
-
-                <PaginationItem>
-                  <PaginationNext
-                    href="#next"
-                    aria-disabled={safePage >= totalPages}
-                    className={
-                      safePage >= totalPages
-                        ? "pointer-events-none opacity-50"
-                        : undefined
-                    }
-                    onClick={(event) => {
-                      event.preventDefault();
-                      if (safePage < totalPages) changePage(safePage + 1);
-                    }}
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          </div>
-        </div>
+      {!loading && !loadError ? (
+        <ListPagination page={safePage} totalPages={totalPages} onPageChange={changePage} />
       ) : null}
     </div>
   );

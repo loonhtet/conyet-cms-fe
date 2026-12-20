@@ -11,7 +11,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage } from "@/lib/format";
 import { formatKyat } from "@/lib/money";
 import type { OrderStats } from "@/lib/order-validation";
 import { orderApi } from "@/lib/orders";
@@ -19,10 +19,6 @@ import { orderApi } from "@/lib/orders";
 const chartConfig = {
   revenue: { label: "Revenue", color: "var(--brand)" },
 } satisfies ChartConfig;
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message ? error.message : FALLBACK_ERROR_MESSAGE;
-}
 
 /** "2026-12" -> "Dec" (short month label for the X axis). */
 function monthLabel(month: string) {

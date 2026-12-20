@@ -13,7 +13,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage } from "@/lib/format";
 import type { OrderStats } from "@/lib/order-validation";
 import { orderApi } from "@/lib/orders";
 
@@ -23,10 +23,6 @@ const chartConfig = {
   approved: { label: "Approved", color: "var(--brand)" },
   rejected: { label: "Rejected", color: "var(--destructive)" },
 } satisfies ChartConfig;
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message ? error.message : FALLBACK_ERROR_MESSAGE;
-}
 
 export function MonthOrders() {
   const [stats, setStats] = useState<OrderStats | null>(null);

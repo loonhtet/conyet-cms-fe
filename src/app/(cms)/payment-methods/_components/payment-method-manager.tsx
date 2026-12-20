@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { PlusIcon } from "@/components/ui/plus";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UploadIcon } from "@/components/ui/upload";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage } from "@/lib/format";
 import {
   paymentMethodApi,
   type PaymentMethodRecord,
@@ -62,12 +62,6 @@ function rowFromRecord(method: PaymentMethodRecord): Row {
       qr_image: method.qr_image,
     },
   };
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message
-    ? error.message
-    : FALLBACK_ERROR_MESSAGE;
 }
 
 export function PaymentMethodManager() {

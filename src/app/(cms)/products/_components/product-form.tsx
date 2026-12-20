@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { UploadIcon } from "@/components/ui/upload";
 import { XIcon } from "@/components/ui/x";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage } from "@/lib/format";
 import { categoryApi, type CategoryRecord } from "@/lib/categories";
 import { productApi, type ProductRecord, type ProductWritePlan } from "@/lib/products";
 import {
@@ -36,6 +36,7 @@ import {
   type PlanFormValues,
   PLAN_INTERVAL_LABELS,
   PLAN_INTERVAL_UNITS,
+  PLAN_NAME_LIMIT,
   PRODUCT_DESCRIPTION_LIMIT,
   PRODUCT_GALLERY_MAX,
   PRODUCT_NAME_LIMIT,
@@ -46,12 +47,6 @@ import {
 } from "@/lib/product-validation";
 import { RichTextEditor } from "./rich-text-editor";
 import { toast } from "@/lib/toast";
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message
-    ? error.message
-    : FALLBACK_ERROR_MESSAGE;
-}
 
 function productToForm(product: ProductRecord): ProductFormValues {
   const plans = product.plans.length
@@ -436,7 +431,12 @@ export function ProductForm({
           <>
             <div className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="product-name">Name</Label>
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="product-name">Name</Label>
+                    <span className={`text-xs ${errors.name ? "text-destructive" : "text-muted-foreground"}`}>
+                      {watch("name")?.length ?? 0} / {PRODUCT_NAME_LIMIT}
+                    </span>
+                  </div>
                   <Input
                     id="product-name"
                     type="text"
@@ -456,7 +456,12 @@ export function ProductForm({
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="product-description">Description</Label>
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="product-description">Description</Label>
+                    <span className={`text-xs ${errors.description ? "text-destructive" : "text-muted-foreground"}`}>
+                      {watch("description")?.length ?? 0} / {PRODUCT_DESCRIPTION_LIMIT}
+                    </span>
+                  </div>
                   <Textarea
                     id="product-description"
                     rows={2}
@@ -772,10 +777,16 @@ export function ProductForm({
 
                         <div className="grid gap-4 pt-4 sm:grid-cols-2">
                           <div className="space-y-2">
-                            <Label htmlFor={`plan-${index}-name`}>Plan name</Label>
+                            <div className="flex items-center justify-between gap-3">
+                              <Label htmlFor={`plan-${index}-name`}>Plan name</Label>
+                              <span className={`text-xs ${planErrors?.name ? "text-destructive" : "text-muted-foreground"}`}>
+                                {watch(`plans.${index}.name`)?.length ?? 0} / {PLAN_NAME_LIMIT}
+                              </span>
+                            </div>
                             <Input
                               id={`plan-${index}-name`}
                               className="h-10"
+                              maxLength={PLAN_NAME_LIMIT}
                               placeholder="e.g. 1 month"
                               disabled={busy}
                               aria-invalid={Boolean(planErrors?.name)}

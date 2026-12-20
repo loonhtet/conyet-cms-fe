@@ -11,7 +11,7 @@ import { ChevronLeftIcon } from "@/components/ui/chevron-left";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage, formatDateTime } from "@/lib/format";
 import { formatKyat } from "@/lib/money";
 import {
   approveOrderSchema,
@@ -20,20 +20,6 @@ import {
 } from "@/lib/order-validation";
 import { formatOrderNumber, orderApi } from "@/lib/orders";
 import { OrderStatusBadge } from "../../_components/order-status-badge";
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message ? error.message : FALLBACK_ERROR_MESSAGE;
-}
-
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 const REJECTION_PRESETS = [
   "Payment not received",
@@ -133,15 +119,17 @@ export function OrderDetail({ id }: { id: string }) {
         ) : order ? (
           <>
             <Card className="overflow-hidden rounded-xl border border-border bg-card shadow-sm ring-0">
-              <CardContent className="space-y-10 p-6 md:p-10">
+              <CardContent className="p-6 md:p-10">
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-2.5">
-                    <p className="font-heading text-xl font-semibold">Invoice</p>
+                  <div className="space-y-1.5">
+                    <p className="font-heading text-2xl font-semibold tracking-tight">
+                      Invoice
+                    </p>
                     <p className="font-mono text-xs text-muted-foreground">
                       {formatOrderNumber(order.orderNumber)}
                     </p>
                   </div>
-                  <div className="flex flex-col items-end gap-2.5">
+                  <div className="flex flex-col items-end gap-2">
                     <OrderStatusBadge status={order.status} />
                     <p className="text-xs text-muted-foreground">
                       {formatDateTime(order.createdAt)}
@@ -149,9 +137,9 @@ export function OrderDetail({ id }: { id: string }) {
                   </div>
                 </div>
 
-                <div className="grid gap-6 border-t border-border pt-10 sm:grid-cols-2">
-                  <div className="space-y-2.5">
-                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <div className="mt-8 grid gap-6 rounded-lg border border-border bg-muted/30 p-5 sm:grid-cols-2 sm:p-6">
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                       Billed to
                     </p>
                     <p className="text-sm font-medium text-foreground">
@@ -161,8 +149,8 @@ export function OrderDetail({ id }: { id: string }) {
                       {order.contactEmail}
                     </p>
                   </div>
-                  <div className="space-y-2.5 sm:text-right">
-                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  <div className="space-y-1.5 sm:text-right">
+                    <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                       Payment
                     </p>
                     <p className="text-sm font-medium text-foreground">
@@ -176,31 +164,45 @@ export function OrderDetail({ id }: { id: string }) {
                   </div>
                 </div>
 
-                <div className="overflow-hidden rounded-lg border border-border">
-                  <div className="grid grid-cols-[1fr_auto] gap-4 border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    <span>Description</span>
-                    <span className="text-right">Amount</span>
+                <div className="mt-8">
+                  <div className="flex items-center justify-between text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    <span>Product</span>
+                    <span>Amount</span>
                   </div>
-                  <div className="grid grid-cols-[1fr_auto] items-center gap-4 px-4 py-4">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
+                  <div className="mt-4 flex items-center gap-4 border-t border-border pt-4">
+                    <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                      {order.product.image ? (
+                        <Image
+                          src={order.product.image}
+                          alt=""
+                          width={44}
+                          height={44}
+                          unoptimized
+                          className="size-11 object-cover"
+                        />
+                      ) : (
+                        <span className="text-sm font-medium text-muted-foreground">
+                          {order.product.name.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-foreground">
                         {order.product.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {order.planName}
                       </p>
                     </div>
-                    <span className="text-right text-sm font-medium text-foreground">
+                    <span className="text-sm font-medium text-foreground">
                       {formatKyat(order.amountCents)}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-border pt-8">
-                  <span className="text-sm font-medium text-muted-foreground">
-                    Total
-                  </span>
-                  <span className="font-heading text-2xl font-bold">
+                <div className="mt-8 flex items-center justify-between rounded-lg bg-primary/10 px-5 py-4">
+                  <span className="text-sm font-semibold text-foreground">Total</span>
+                  <span className="font-heading text-2xl font-bold text-primary">
                     {formatKyat(order.amountCents)}
                   </span>
                 </div>

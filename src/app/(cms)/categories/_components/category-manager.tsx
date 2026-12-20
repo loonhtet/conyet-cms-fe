@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PlusIcon } from "@/components/ui/plus";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage } from "@/lib/format";
 import { categoryApi, type CategoryRecord } from "@/lib/categories";
 import {
   CATEGORY_NAME_LIMIT,
@@ -35,10 +35,6 @@ let draftCount = 0;
 
 function rowFromRecord(category: CategoryRecord): Row {
   return { key: category.id, id: category.id, name: category.name, saved: category };
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message ? error.message : FALLBACK_ERROR_MESSAGE;
 }
 
 export function CategoryManager() {

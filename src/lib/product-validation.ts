@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { formatKyat } from "./money";
 
-export const PRODUCT_NAME_LIMIT = 150;
-export const PRODUCT_DESCRIPTION_LIMIT = 500;
+export const PRODUCT_NAME_LIMIT = 30;
+export const PRODUCT_DESCRIPTION_LIMIT = 150;
 export const PRODUCT_DATA_LIMIT = 100_000;
 export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const PRODUCT_IMAGE_ACCEPTED_TYPES = [
@@ -13,7 +13,7 @@ export const PRODUCT_IMAGE_ACCEPTED_TYPES = [
 export const PRODUCT_GALLERY_MIN = 1;
 export const PRODUCT_GALLERY_MAX = 5;
 
-export const PLAN_NAME_LIMIT = 100;
+export const PLAN_NAME_LIMIT = 30;
 export const PLANS_MAX = 50;
 // Backend caps the price (whole kyat, MMK) at 100,000,000.
 export const PRICE_MAX = 100_000_000;

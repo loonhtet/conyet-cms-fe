@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage } from "@/lib/format";
 import { socialMediaApi, type SocialMediaLinks } from "@/lib/social-media";
 import {
   SOCIAL_MEDIA_URL_LIMIT,
@@ -41,12 +41,6 @@ const SOCIAL_FIELDS: Array<{
     placeholder: "https://t.me/conyet",
   },
 ];
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message
-    ? error.message
-    : FALLBACK_ERROR_MESSAGE;
-}
 
 export function SocialMediaForm() {
   const [loading, setLoading] = useState(true);

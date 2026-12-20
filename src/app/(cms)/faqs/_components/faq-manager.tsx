@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { PlusIcon } from "@/components/ui/plus";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage } from "@/lib/format";
 import { faqApi, type FaqRecord, type FaqWrite } from "@/lib/faqs";
 import { FAQ_QUESTION_CHARACTER_LIMIT, FAQ_ANSWER_CHARACTER_LIMIT, faqQuestionSchema, faqAnswerSchema, faqFormSchema } from "@/lib/faq-validation";
 import { toast } from "@/lib/toast";
@@ -55,10 +55,6 @@ function rowFromRecord(faq: FaqRecord, index: number): Row {
       index,
     },
   };
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message ? error.message : FALLBACK_ERROR_MESSAGE;
 }
 
 export function FaqManager() {

@@ -27,6 +27,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { SIDEBAR_SECTIONS } from "@/navigation/sidebar-items";
 import { ChangePasswordDialog } from "@/components/change-password-dialog";
@@ -35,13 +36,14 @@ type CurrentAdmin = { name: string; email: string };
 
 export function AppSidebar({ admin }: { admin: CurrentAdmin }) {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
   const [changePwOpen, setChangePwOpen] = useState(false);
   const isActiveRoute = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
   return (
     <Sidebar collapsible="offcanvas">
       <SidebarHeader className="px-5 py-6">
-        <Link href="/" className="flex items-center gap-3">
+        <Link href="/" className="flex items-center gap-3" onClick={() => setOpenMobile(false)}>
           <Image
             src="/conyet-logo.jpg"
             alt=""
@@ -62,6 +64,7 @@ export function AppSidebar({ admin }: { admin: CurrentAdmin }) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   render={<Link href="/" />}
+                  onClick={() => setOpenMobile(false)}
                   isActive={isActiveRoute("/")}
                   className="h-10 rounded-md px-3 text-sm font-semibold text-sidebar-foreground/80 hover:bg-sidebar-accent/50 data-active:bg-sidebar-accent/50 data-active:text-sidebar-foreground"
                 >
@@ -103,6 +106,7 @@ export function AppSidebar({ admin }: { admin: CurrentAdmin }) {
                       <SidebarMenuItem key={child.href}>
                         <SidebarMenuButton
                           render={<Link href={child.href} />}
+                          onClick={() => setOpenMobile(false)}
                           isActive={isActiveRoute(child.href)}
                           className="h-10 rounded-md pl-8 pr-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent/50 data-active:bg-sidebar-accent/50 data-active:font-semibold data-active:text-sidebar-foreground"
                         >

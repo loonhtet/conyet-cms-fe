@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorState } from "@/components/error-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -14,15 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
+import { ListPagination } from "@/components/list-pagination";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -32,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { errorMessage, formatDate } from "@/lib/format";
 import {
   customerApi,
   type CustomerRecord,
@@ -46,34 +39,6 @@ const STATUS_ITEMS: Record<string, string> = {
   active: "Active",
   archived: "Archived",
 };
-
-function errorMessage(error: unknown) {
-  return error instanceof Error && error.message
-    ? error.message
-    : FALLBACK_ERROR_MESSAGE;
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function getPageNumbers(current: number, total: number): Array<number | "ellipsis"> {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, index) => index + 1);
-  }
-  const pages: Array<number | "ellipsis"> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  if (start > 2) pages.push("ellipsis");
-  for (let page = start; page <= end; page += 1) pages.push(page);
-  if (end < total - 1) pages.push("ellipsis");
-  pages.push(total);
-  return pages;
-}
 
 export function CustomerManager() {
   const router = useRouter();
@@ -140,11 +105,6 @@ export function CustomerManager() {
     setCurrentPage(1);
   }
 
-  const pageNumbers = useMemo(
-    () => getPageNumbers(safePage, totalPages),
-    [safePage, totalPages],
-  );
-
   return (
     <div className="flex flex-1 flex-col">
       <section className="w-full space-y-5 pb-6">
@@ -204,7 +164,7 @@ export function CustomerManager() {
         ) : customers.length === 0 ? (
           <Empty />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <ScrollArea className="rounded-xl border border-border bg-card shadow-sm [&_[data-slot=table-container]]:overflow-visible">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -263,69 +223,12 @@ export function CustomerManager() {
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </ScrollArea>
         )}
       </section>
 
-      {!loading && !loadError && pagination.totalPages > 1 ? (
-        <div className="sticky bottom-0 z-20 mt-auto -mx-5 -mb-8 border-t border-border bg-background/95 px-5 py-3 backdrop-blur-sm md:-mx-10 md:-mb-10 md:px-10">
-          <div className="flex w-full items-center justify-end">
-            <Pagination className="mx-0 w-auto justify-end">
-              <PaginationContent>
-                <PaginationItem>
-                  <PaginationPrevious
-                    href="#prev"
-                    aria-disabled={safePage <= 1}
-                    className={
-                      safePage <= 1 ? "pointer-events-none opacity-50" : undefined
-                    }
-                    onClick={(event) => {
-                      event.preventDefault();
-                      if (safePage > 1) changePage(safePage - 1);
-                    }}
-                  />
-                </PaginationItem>
-
-                {pageNumbers.map((item, index) =>
-                  item === "ellipsis" ? (
-                    <PaginationItem key={`ellipsis-${index}`}>
-                      <PaginationEllipsis />
-                    </PaginationItem>
-                  ) : (
-                    <PaginationItem key={item}>
-                      <PaginationLink
-                        href={`#page-${item}`}
-                        isActive={item === safePage}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          changePage(item);
-                        }}
-                      >
-                        {item}
-                      </PaginationLink>
-                    </PaginationItem>
-                  ),
-                )}
-
-                <PaginationItem>
-                  <PaginationNext
-                    href="#next"
-                    aria-disabled={safePage >= totalPages}
-                    className={
-                      safePage >= totalPages
-                        ? "pointer-events-none opacity-50"
-                        : undefined
-                    }
-                    onClick={(event) => {
-                      event.preventDefault();
-                      if (safePage < totalPages) changePage(safePage + 1);
-                    }}
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          </div>
-        </div>
+      {!loading && !loadError ? (
+        <ListPagination page={safePage} totalPages={totalPages} onPageChange={changePage} />
       ) : null}
     </div>
   );
