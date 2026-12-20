@@ -2,11 +2,12 @@ import { z } from "zod";
 import { api } from "./api";
 import {
   adminListSchema,
+  type AdminInviteInput,
   type AdminRecord,
   type AdminUpdateInput,
 } from "./admin-validation";
 
-export type { AdminRecord, AdminUpdateInput };
+export type { AdminRecord, AdminUpdateInput, AdminInviteInput };
 export type AdminList = z.infer<typeof adminListSchema>;
 
 // Same-origin route handlers add the admin session token, which is http-only.
@@ -28,4 +29,30 @@ export const adminApi = {
         toast: false,
       })
       .then((result) => result.data),
+  invite: (input: AdminInviteInput) =>
+    api
+      .post<{ email: string; expiresAt: string }>(endpoint("/invite"), input, {
+        toast: false,
+      })
+      .then((result) => result.data),
+  archive: (id: string) =>
+    api
+      .post<AdminRecord>(endpoint(`/${encodeURIComponent(id)}/archive`), undefined, {
+        toast: false,
+      })
+      .then((result) => result.data),
+  unarchive: (id: string) =>
+    api
+      .post<AdminRecord>(
+        endpoint(`/${encodeURIComponent(id)}/unarchive`),
+        undefined,
+        { toast: false },
+      )
+      .then((result) => result.data),
+  changePassword: (input: { currentPassword: string; newPassword: string }) =>
+    api.post<null>(
+      `${window.location.origin}/api/admin/auth/change-password`,
+      input,
+      { toast: false },
+    ),
 };

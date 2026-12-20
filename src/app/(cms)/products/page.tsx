@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ProductManager } from "./_components/product-manager";
 
 export default function ProductsPage() {
@@ -11,7 +13,13 @@ export default function ProductsPage() {
           Manage the products in the Conyet catalog.
         </p>
       </div>
-      <ProductManager />
+      {/* The manager renders animated (motion) icons, which read the clock
+          during render; a Suspense boundary keeps that out of the prerender. */}
+      <Suspense
+        fallback={<Skeleton className="h-96 w-full max-w-4xl rounded-xl" />}
+      >
+        <ProductManager />
+      </Suspense>
     </div>
   );
 }

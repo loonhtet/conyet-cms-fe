@@ -10,6 +10,12 @@ import { authenticatedAdminRequest } from "@/lib/admin-session";
 
 type CurrentAdmin = { id: string; name: string; email: string };
 
+// The CMS layout reads the admin session (cookies + an uncached auth fetch) to
+// gate every route, so there is no meaningful static shell to prerender. Per
+// Next's Cache Components guidance, opt this layout out of instant-navigation
+// validation and let it render per request. `proxy.ts` still gates auth first.
+export const instant = false;
+
 export default async function CmsLayout({ children }: { children: ReactNode }) {
   const admin = await authenticatedAdminRequest<CurrentAdmin>("admin/auth/me");
 
@@ -31,7 +37,7 @@ export default async function CmsLayout({ children }: { children: ReactNode }) {
             <ThemeToggle />
           </div>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-auto px-5 py-8 md:px-10 md:py-10">
+        <main className="flex min-w-0 flex-1 flex-col px-5 py-8 md:px-10 md:py-10">
           {children}
         </main>
       </SidebarInset>

@@ -6,7 +6,6 @@ export type { ProductRecord, ProductList };
 /** A single plan in a product write payload (prices already in cents). */
 export type ProductWritePlan = {
   name: string;
-  dataLabel?: string;
   priceCents: number;
   isDefault: boolean;
   sortOrder: number;
@@ -23,6 +22,8 @@ export type ProductWrite = {
   plans: ProductWritePlan[];
   /** Omit on update to keep the current image. */
   image?: File | null;
+  /** 1–5 gallery image files. Required on create; omit on update to keep the current gallery. */
+  galleryImages?: File[];
 };
 
 /** Builds the multipart body the backend expects (`plans` is JSON-encoded). */
@@ -34,6 +35,9 @@ export function buildProductFormData(input: ProductWrite): FormData {
   form.append("categoryId", input.categoryId);
   form.append("plans", JSON.stringify(input.plans));
   if (input.image) form.append("image", input.image);
+  if (input.galleryImages) {
+    for (const file of input.galleryImages) form.append("galleryImages", file);
+  }
   return form;
 }
 

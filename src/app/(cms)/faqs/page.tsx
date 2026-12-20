@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { FaqManager } from "./_components/faq-manager";
 
 export default function FaqsPage() {
@@ -9,7 +11,11 @@ export default function FaqsPage() {
           Manage the frequently asked questions shown on the Conyet storefront.
         </p>
       </div>
-      <FaqManager />
+      <Suspense
+        fallback={<Skeleton className="h-96 w-full max-w-4xl rounded-xl" />}
+      >
+        <FaqManager />
+      </Suspense>
     </div>
   );
 }

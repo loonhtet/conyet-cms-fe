@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorState } from "@/components/error-state";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
+import { PlusIcon } from "@/components/ui/plus";
 import {
   Pagination,
   PaginationContent,
@@ -24,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
 import { adminApi, type AdminRecord } from "@/lib/admins";
+import { InviteAdminDialog } from "./invite-admin-dialog";
 
 const PAGE_SIZE = 10;
 
@@ -63,6 +67,7 @@ export function AdminManager() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 0 });
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -113,6 +118,15 @@ export function AdminManager() {
               {loading ? "" : `(${pagination.total})`}
             </span>
           </h2>
+          <Button
+            type="button"
+            size="lg"
+            className="h-10 gap-2 px-4"
+            onClick={() => setInviteOpen(true)}
+          >
+            <PlusIcon size={16} />
+            Invite
+          </Button>
         </header>
 
         {loading ? (
@@ -132,6 +146,7 @@ export function AdminManager() {
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="px-6 py-3.5">Name</TableHead>
                   <TableHead className="px-6 py-3.5">Email</TableHead>
+                  <TableHead className="px-6 py-3.5">Status</TableHead>
                   <TableHead className="px-6 py-3.5">Created At</TableHead>
                   <TableHead className="px-6 py-3.5 text-right">Updated At</TableHead>
                 </TableRow>
@@ -157,6 +172,11 @@ export function AdminManager() {
                     </TableCell>
                     <TableCell className="px-6 py-4 text-muted-foreground">
                       {admin.email}
+                    </TableCell>
+                    <TableCell className="px-6 py-4">
+                      <StatusBadge tone={admin.archivedAt ? "neutral" : "success"}>
+                        {admin.archivedAt ? "Archived" : "Active"}
+                      </StatusBadge>
                     </TableCell>
                     <TableCell className="px-6 py-4 text-muted-foreground">
                       {formatDate(admin.createdAt)}
@@ -234,6 +254,8 @@ export function AdminManager() {
           </div>
         </div>
       ) : null}
+
+      <InviteAdminDialog open={inviteOpen} onOpenChange={setInviteOpen} />
     </div>
   );
 }

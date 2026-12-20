@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/error-state";
 import { Empty } from "@/components/ui/empty";
 import {
   Pagination,
@@ -15,6 +16,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { PlusIcon } from "@/components/ui/plus";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -82,7 +84,6 @@ export function ProductManager() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 0 });
-  const [reloadToken, setReloadToken] = useState(0);
 
   // Categories only feed the filter; a failure here shouldn't block the list.
   useEffect(() => {
@@ -120,7 +121,7 @@ export function ProductManager() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [currentPage, categoryId, reloadToken]);
+  }, [currentPage, categoryId]);
 
   const totalPages = Math.max(1, pagination.totalPages);
   const safePage = Math.min(currentPage, totalPages);
@@ -160,7 +161,7 @@ export function ProductManager() {
               onValueChange={changeCategory}
               disabled={loading && products.length === 0}
             >
-              <SelectTrigger className="!h-10 w-44">
+              <SelectTrigger className="h-10 w-44">
                 <SelectValue placeholder="All categories" />
               </SelectTrigger>
               <SelectContent>
@@ -191,28 +192,11 @@ export function ProductManager() {
             ))}
           </div>
         ) : loadError ? (
-          <div className="rounded-2xl border border-dashed border-destructive/40 bg-card p-10 text-center">
-            <p className="font-heading text-base font-medium">
-              Could not load products
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-4"
-              onClick={() => {
-                setLoading(true);
-                setLoadError(null);
-                setReloadToken((token) => token + 1);
-              }}
-            >
-              Try again
-            </Button>
-          </div>
+          <ErrorState message={loadError} />
         ) : products.length === 0 ? (
           <Empty />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <ScrollArea className="rounded-xl border border-border bg-card shadow-sm [&_[data-slot=table-container]]:overflow-visible">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -260,9 +244,6 @@ export function ProductManager() {
                         </span>
                         <div className="min-w-0">
                           <p className="truncate font-medium">{product.name}</p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {product.description}
-                          </p>
                         </div>
                       </div>
                     </TableCell>
@@ -279,7 +260,7 @@ export function ProductManager() {
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </ScrollArea>
         )}
       </section>
 

@@ -1,0 +1,374 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ErrorState } from "@/components/error-state";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { ChevronLeftIcon } from "@/components/ui/chevron-left";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
+import { formatKyat } from "@/lib/money";
+import {
+  approveOrderSchema,
+  rejectOrderSchema,
+  type OrderRecord,
+} from "@/lib/order-validation";
+import { formatOrderNumber, orderApi } from "@/lib/orders";
+import { OrderStatusBadge } from "../../_components/order-status-badge";
+
+function errorMessage(error: unknown) {
+  return error instanceof Error && error.message ? error.message : FALLBACK_ERROR_MESSAGE;
+}
+
+function formatDateTime(value: string) {
+  return new Date(value).toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+const REJECTION_PRESETS = [
+  "Payment not received",
+  "Transaction ID not found",
+  "Amount does not match the selected plan",
+  "Payment proof is unclear or invalid",
+  "Duplicate order",
+];
+
+export function OrderDetail({ id }: { id: string }) {
+  const router = useRouter();
+  const [order, setOrder] = useState<OrderRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [deliveredContent, setDeliveredContent] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
+  const [rejectError, setRejectError] = useState<string | null>(null);
+  const [action, setAction] = useState<"approve" | "reject" | null>(null);
+  const [confirm, setConfirm] = useState<"approve" | "reject" | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    orderApi
+      .get(id, controller.signal)
+      .then((record) => {
+        setOrder(record);
+        setLoadError(null);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setLoadError(errorMessage(error));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  const pending = order?.status === "PENDING";
+  const busy = action !== null;
+
+  // Validate before confirming, so the admin isn't asked to confirm an invalid action.
+  function requestApprove() {
+    const parsed = approveOrderSchema.safeParse({ deliveredContent });
+    if (!parsed.success) {
+      setDeliveryError(parsed.error.issues[0]?.message ?? "Enter the delivery content.");
+      return;
+    }
+    setConfirm("approve");
+  }
+
+  function requestReject() {
+    const parsed = rejectOrderSchema.safeParse({ rejectionReason });
+    if (!parsed.success) {
+      setRejectError(parsed.error.issues[0]?.message ?? "Enter a rejection reason.");
+      return;
+    }
+    setConfirm("reject");
+  }
+
+  async function runConfirmed() {
+    const which = confirm;
+    if (!which) return;
+    setAction(which);
+    try {
+      const updated =
+        which === "approve"
+          ? await orderApi.approve(id, deliveredContent.trim())
+          : await orderApi.reject(id, rejectionReason.trim() || undefined);
+      setOrder(updated);
+      setConfirm(null);
+    } catch {
+      // The backend message surfaces via the global error toast; keep the dialog open to retry.
+    } finally {
+      setAction(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="mb-8 w-full max-w-3xl">
+        <h1 className="font-heading text-3xl font-bold tracking-tight">
+          Order review
+        </h1>
+        <p className="mt-2 text-muted-foreground">
+          Confirm the payment, then approve to deliver the product or reject the
+          order.
+        </p>
+      </header>
+
+      <section className="w-full max-w-3xl space-y-5 pb-6">
+        {loading ? (
+          <Skeleton className="h-96 rounded-xl" />
+        ) : loadError ? (
+          <ErrorState message={loadError} />
+        ) : order ? (
+          <>
+            <Card className="overflow-hidden rounded-xl border border-border bg-card shadow-sm ring-0">
+              <CardContent className="space-y-10 p-6 md:p-10">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-2.5">
+                    <p className="font-heading text-xl font-semibold">Invoice</p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {formatOrderNumber(order.orderNumber)}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-2.5">
+                    <OrderStatusBadge status={order.status} />
+                    <p className="text-xs text-muted-foreground">
+                      {formatDateTime(order.createdAt)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-6 border-t border-border pt-10 sm:grid-cols-2">
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                      Billed to
+                    </p>
+                    <p className="text-sm font-medium text-foreground">
+                      {order.contactName}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {order.contactEmail}
+                    </p>
+                  </div>
+                  <div className="space-y-2.5 sm:text-right">
+                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                      Payment
+                    </p>
+                    <p className="text-sm font-medium text-foreground">
+                      {order.paymentMethodName}
+                    </p>
+                    {order.transactionId ? (
+                      <p className="font-mono text-sm text-muted-foreground">
+                        {order.transactionId}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-lg border border-border">
+                  <div className="grid grid-cols-[1fr_auto] gap-4 border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    <span>Description</span>
+                    <span className="text-right">Amount</span>
+                  </div>
+                  <div className="grid grid-cols-[1fr_auto] items-center gap-4 px-4 py-4">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        {order.product.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {order.planName}
+                      </p>
+                    </div>
+                    <span className="text-right text-sm font-medium text-foreground">
+                      {formatKyat(order.amountCents)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-border pt-8">
+                  <span className="text-sm font-medium text-muted-foreground">
+                    Total
+                  </span>
+                  <span className="font-heading text-2xl font-bold">
+                    {formatKyat(order.amountCents)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {order.transactionPhoto ? (
+              <Card className="rounded-xl border border-border bg-card py-6 shadow-sm ring-0">
+                <CardContent className="space-y-3 px-6">
+                  <Label>Payment screenshot</Label>
+                  <a
+                    href={order.transactionPhoto}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block w-fit"
+                  >
+                    <Image
+                      src={order.transactionPhoto}
+                      alt="Payment transaction screenshot"
+                      width={360}
+                      height={360}
+                      unoptimized
+                      className="h-auto max-h-80 w-auto rounded-lg border border-border"
+                    />
+                  </a>
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {pending ? (
+              <Card className="rounded-xl border border-border bg-card py-6 shadow-sm ring-0">
+                <CardContent className="space-y-4 px-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="delivered-content">Delivery content</Label>
+                    <Textarea
+                      id="delivered-content"
+                      rows={4}
+                      value={deliveredContent}
+                      disabled={busy}
+                      aria-invalid={Boolean(deliveryError)}
+                      onChange={(event) => {
+                        setDeliveredContent(event.target.value);
+                        if (deliveryError) setDeliveryError(null);
+                      }}
+                    />
+                    {deliveryError ? (
+                      <p className="text-xs text-destructive">{deliveryError}</p>
+                    ) : null}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="rejection-reason">Rejection reason</Label>
+                    <Textarea
+                      id="rejection-reason"
+                      rows={2}
+                      value={rejectionReason}
+                      disabled={busy}
+                      aria-invalid={Boolean(rejectError)}
+                      onChange={(event) => {
+                        setRejectionReason(event.target.value);
+                        if (rejectError) setRejectError(null);
+                      }}
+                    />
+                    {rejectError ? (
+                      <p className="text-xs text-destructive">{rejectError}</p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {REJECTION_PRESETS.map((preset) => (
+                        <Button
+                          key={preset}
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setRejectionReason(preset);
+                            if (rejectError) setRejectError(null);
+                          }}
+                        >
+                          {preset}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : order.status === "APPROVED" ? (
+              <Card className="rounded-xl border border-border bg-card py-6 shadow-sm ring-0">
+                <CardContent className="space-y-2 px-6">
+                  <Label>Delivered content</Label>
+                  <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm whitespace-pre-wrap text-foreground">
+                    {order.deliveredContent}
+                  </p>
+                  {order.expiresAt ? (
+                    <p className="text-xs text-muted-foreground">
+                      Expires {formatDateTime(order.expiresAt)}
+                    </p>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="rounded-xl border border-border bg-card py-6 shadow-sm ring-0">
+                <CardContent className="space-y-2 px-6">
+                  <Label>Rejection reason</Label>
+                  <p className="text-sm text-foreground">
+                    {order.rejectionReason || "No reason given."}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        ) : null}
+      </section>
+
+      <div className="sticky bottom-0 z-20 mt-auto -mx-5 -mb-8 flex items-center justify-between gap-3 border-t border-border bg-background/95 px-5 py-3 backdrop-blur-sm md:-mx-10 md:-mb-10 md:px-10">
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="h-10 gap-2 px-4"
+          disabled={busy}
+          onClick={() => router.push("/orders")}
+        >
+          <ChevronLeftIcon size={16} />
+          Go back
+        </Button>
+        {order && pending ? (
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="destructive"
+              size="lg"
+              className="h-10 w-28 px-4"
+              loading={action === "reject"}
+              disabled={busy}
+              onClick={requestReject}
+            >
+              Reject
+            </Button>
+            <Button
+              type="button"
+              size="lg"
+              className="h-10 w-28 px-4"
+              loading={action === "approve"}
+              disabled={busy}
+              onClick={requestApprove}
+            >
+              Approve
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      <ConfirmDialog
+        open={confirm !== null}
+        onOpenChange={(next) => {
+          if (!next) setConfirm(null);
+        }}
+        title={confirm === "reject" ? "Reject this order?" : "Approve this order?"}
+        description={
+          confirm === "reject"
+            ? "The buyer will be notified the order was rejected. This can't be undone."
+            : "The delivery content will be sent to the buyer and the product marked as delivered. This can't be undone."
+        }
+        confirmLabel={confirm === "reject" ? "Reject" : "Approve"}
+        destructive={confirm === "reject"}
+        loading={busy}
+        onConfirm={runConfirmed}
+      />
+    </div>
+  );
+}

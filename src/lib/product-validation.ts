@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatKyat } from "./money";
 
 export const PRODUCT_NAME_LIMIT = 150;
 export const PRODUCT_DESCRIPTION_LIMIT = 500;
@@ -9,12 +10,13 @@ export const PRODUCT_IMAGE_ACCEPTED_TYPES = [
   "image/jpeg",
   "image/webp",
 ] as const;
+export const PRODUCT_GALLERY_MIN = 1;
+export const PRODUCT_GALLERY_MAX = 5;
 
 export const PLAN_NAME_LIMIT = 100;
-export const PLAN_DATA_LABEL_LIMIT = 100;
 export const PLANS_MAX = 50;
-// Backend caps priceCents at 100_000_000 (= $1,000,000).
-export const PRICE_MAX_CENTS = 100_000_000;
+// Backend caps the price (whole kyat, MMK) at 100,000,000.
+export const PRICE_MAX = 100_000_000;
 
 export const PLAN_INTERVAL_UNITS = ["DAY", "MONTH", "YEAR"] as const;
 export const planIntervalSchema = z.enum(PLAN_INTERVAL_UNITS);
@@ -34,7 +36,6 @@ export const productPlanRecordSchema = z.object({
   id: z.string(),
   productId: z.string(),
   name: z.string(),
-  dataLabel: z.string().nullable(),
   priceCents: z.number().int().nonnegative(),
   isDefault: z.boolean(),
   sortOrder: z.number().int(),
@@ -47,6 +48,14 @@ export const productCategoryRefSchema = z.object({
   name: z.string(),
 });
 
+export const productImageRecordSchema = z.object({
+  id: z.string(),
+  url: z.string(),
+  sortOrder: z.number().int(),
+});
+
+export type ProductImageRecord = z.infer<typeof productImageRecordSchema>;
+
 export const productRecordSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -58,6 +67,7 @@ export const productRecordSchema = z.object({
   updatedAt: z.iso.datetime(),
   category: productCategoryRefSchema,
   plans: z.array(productPlanRecordSchema),
+  images: z.array(productImageRecordSchema),
 });
 
 export const productListSchema = z.object({
@@ -106,6 +116,12 @@ export const productImageFileSchema = z
     "Image must be 5 MB or smaller",
   );
 
+/** 1–5 gallery image files, validated as a set. */
+export const productGalleryFilesSchema = z
+  .array(productImageFileSchema)
+  .min(PRODUCT_GALLERY_MIN, "Add at least one gallery image")
+  .max(PRODUCT_GALLERY_MAX, `Add at most ${PRODUCT_GALLERY_MAX} gallery images`);
+
 /* -------------------------------------------------------------------------- */
 /* Form schema (React Hook Form)                                              */
 /* -------------------------------------------------------------------------- */
@@ -117,38 +133,35 @@ export const planFormSchema = z
       .trim()
       .min(1, "Plan name is required")
       .max(PLAN_NAME_LIMIT, `Keep it under ${PLAN_NAME_LIMIT} characters`),
-    dataLabel: z
-      .string()
-      .trim()
-      .max(PLAN_DATA_LABEL_LIMIT, `Keep it under ${PLAN_DATA_LABEL_LIMIT} characters`),
-    // Price in dollars, as typed. Converted to cents on submit.
+    // Price in whole kyat (MMK), as typed.
     price: z
       .string()
       .trim()
       .min(1, "Price is required")
       .refine(
-        (value) => /^\d+(\.\d{1,2})?$/.test(value),
-        "Enter a valid price, e.g. 5 or 5.00",
+        (value) => /^\d+$/.test(value),
+        "Enter a whole number, e.g. 5000",
       )
       .refine(
-        (value) => Math.round(Number(value) * 100) <= PRICE_MAX_CENTS,
+        (value) => Math.round(Number(value)) <= PRICE_MAX,
         "Price is too large",
       ),
     isDefault: z.boolean(),
-    // Billing period, for auto-renewal/expiry. Both or neither.
+    // Billing period, for auto-renewal/expiry. Required.
     intervalCount: z
       .string()
       .trim()
-      .refine((value) => value === "" || /^\d+$/.test(value), "Enter a whole number")
+      .min(1, "Billing period is required")
+      .refine((value) => /^\d+$/.test(value), "Enter a whole number")
       .refine(
-        (value) => value === "" || (Number(value) >= 1 && Number(value) <= 60),
+        (value) => Number(value) >= 1 && Number(value) <= 60,
         "Must be between 1 and 60",
       ),
     intervalUnit: z.union([planIntervalSchema, z.literal("")]),
   })
-  .refine((plan) => (plan.intervalCount === "") === (plan.intervalUnit === ""), {
-    message: "Set both the period length and unit, or leave both empty",
-    path: ["intervalCount"],
+  .refine((plan) => plan.intervalUnit !== "", {
+    message: "Select a billing period unit",
+    path: ["intervalUnit"],
   });
 
 export const productFormSchema = z
@@ -161,7 +174,7 @@ export const productFormSchema = z
     description: z
       .string()
       .trim()
-      .min(1, "Short description is required")
+      .min(1, "Description is required")
       .max(
         PRODUCT_DESCRIPTION_LIMIT,
         `Keep it under ${PRODUCT_DESCRIPTION_LIMIT} characters`,
@@ -185,7 +198,6 @@ export type ProductFormValues = z.infer<typeof productFormSchema>;
 export function createEmptyPlan(isDefault = false): PlanFormValues {
   return {
     name: "",
-    dataLabel: "",
     price: "",
     isDefault,
     intervalCount: "",
@@ -193,17 +205,17 @@ export function createEmptyPlan(isDefault = false): PlanFormValues {
   };
 }
 
-/** Converts a dollars string (already validated) to integer cents. */
-export function dollarsToCents(value: string): number {
-  return Math.round(Number(value) * 100);
+/** Converts a price input string (already validated) to a whole-kyat integer. */
+export function priceInputToAmount(value: string): number {
+  return Math.round(Number(value));
 }
 
-/** Formats integer cents as a plain dollars string for an input field. */
-export function centsToDollars(cents: number): string {
-  return (cents / 100).toFixed(2);
+/** Formats a whole-kyat amount as a plain string for an input field. */
+export function amountToPriceInput(amount: number): string {
+  return String(amount);
 }
 
-/** Formats integer cents for display, e.g. 500 -> "$5.00". */
-export function formatPrice(cents: number): string {
-  return `$${centsToDollars(cents)}`;
+/** Formats a whole-kyat amount for display, e.g. 5000 -> "5,000 Ks". */
+export function formatPrice(amount: number): string {
+  return formatKyat(amount);
 }

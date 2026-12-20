@@ -15,10 +15,14 @@ export const adminEmailSchema = z
   .min(1, "Email is required")
   .pipe(z.email({ error: "Enter a valid email address" }));
 
+export const inviteAdminSchema = z.strictObject({ email: adminEmailSchema });
+export type AdminInviteInput = z.infer<typeof inviteAdminSchema>;
+
 export const adminRecordSchema = z.object({
   id: z.string().min(1),
   name: adminNameSchema,
   email: adminEmailSchema,
+  archivedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

@@ -26,10 +26,20 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
   },
   {
     label: "Finance & Transactions",
-    children: [{ label: "Payment Methods", href: "/payment-methods" }],
+    children: [
+      { label: "Orders", href: "/orders" },
+      { label: "Payment Methods", href: "/payment-methods" },
+    ],
   },
   {
     label: "Account Management",
-    children: [{ label: "Admins", href: "/admins" }],
+    children: [
+      { label: "Admins", href: "/admins" },
+      { label: "Customers", href: "/customers" },
+    ],
+  },
+  {
+    label: "System",
+    children: [{ label: "Emails", href: "/emails" }],
   },
 ];

@@ -491,7 +491,7 @@ export function RichTextEditor({
         )}
       >
         <div className="h-11 border-b border-border bg-muted/40" />
-        <p className="min-h-40 px-4 py-3 text-sm text-muted-foreground">
+        <p className="min-h-72 px-4 py-3 text-sm text-muted-foreground">
           {placeholder}
         </p>
       </div>
@@ -517,7 +517,7 @@ export function RichTextEditor({
                 aria-describedby={aria["aria-describedby"]}
                 aria-labelledby={aria["aria-labelledby"]}
                 onBlur={onBlur}
-                className="min-h-40 max-h-[28rem] overflow-y-auto px-4 py-3 text-sm leading-relaxed outline-none"
+                className="min-h-72 max-h-[40rem] overflow-y-auto px-4 py-3 text-sm leading-relaxed outline-none"
               />
             }
             placeholder={

@@ -334,7 +334,6 @@ export function PolicyManager() {
               const titleError = !titleResult.success && (isBlank || row.title.length > 0);
               const contentError =
                 !contentResult.success && (isBlank || row.content.length > 0);
-              const number = String(index + 1).padStart(2, "0");
               return (
                 <AccordionItem
                   key={row.key}
@@ -395,12 +394,6 @@ export function PolicyManager() {
                         title="Drag to reorder"
                       >
                         <GripVerticalIcon size={18} />
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="text-sm font-semibold text-primary tabular-nums"
-                      >
-                        {number}
                       </span>
                       <span className="flex-1 truncate text-left text-foreground">
                         {row.title.trim() === "" ? (

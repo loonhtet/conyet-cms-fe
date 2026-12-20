@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PaymentMethodManager } from "./_components/payment-method-manager";
 
 export default function PaymentMethodsPage() {
@@ -11,7 +13,11 @@ export default function PaymentMethodsPage() {
           Manage the payment methods and QR codes shown on the Conyet storefront.
         </p>
       </div>
-      <PaymentMethodManager />
+      <Suspense
+        fallback={<Skeleton className="h-96 w-full max-w-4xl rounded-xl" />}
+      >
+        <PaymentMethodManager />
+      </Suspense>
     </div>
   );
 }

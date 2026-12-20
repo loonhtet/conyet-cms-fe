@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PolicyManager } from "./_components/policy-manager";
 
 export default function PoliciesPage() {
@@ -10,7 +12,11 @@ export default function PoliciesPage() {
           automatically in the order listed here.
         </p>
       </div>
-      <PolicyManager />
+      <Suspense
+        fallback={<Skeleton className="h-96 w-full max-w-4xl rounded-xl" />}
+      >
+        <PolicyManager />
+      </Suspense>
     </div>
   );
 }

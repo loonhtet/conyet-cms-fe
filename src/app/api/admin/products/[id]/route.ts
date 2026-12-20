@@ -6,6 +6,7 @@ import {
   routeSuccess,
 } from "@/lib/admin-route";
 import {
+  productGalleryFilesSchema,
   productImageFileSchema,
   productRecordSchema,
 } from "@/lib/product-validation";
@@ -40,6 +41,19 @@ export async function PATCH(
     if (!image.success) {
       return routeFailure(
         image.error.issues[0]?.message ?? "Invalid product image.",
+        400,
+      );
+    }
+  }
+
+  // The gallery is optional on update, but a provided set must be 1–5 valid images.
+  if (formData.has("galleryImages")) {
+    const gallery = productGalleryFilesSchema.safeParse(
+      formData.getAll("galleryImages"),
+    );
+    if (!gallery.success) {
+      return routeFailure(
+        gallery.error.issues[0]?.message ?? "Add 1–5 gallery images.",
         400,
       );
     }

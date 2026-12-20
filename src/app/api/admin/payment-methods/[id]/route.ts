@@ -2,12 +2,14 @@ import type { NextRequest } from "next/server";
 import {
   adminRouteRequest,
   hasForeignOrigin,
-  readJsonBody,
   routeFailure,
   routeSuccess,
 } from "@/lib/admin-route";
 import type { PaymentMethodRecord } from "@/lib/payment-methods";
-import { updatePaymentMethodSchema } from "@/lib/payment-method-validation";
+import {
+  paymentMethodNameSchema,
+  qrImageFileSchema,
+} from "@/lib/payment-method-validation";
 
 export async function PATCH(
   request: NextRequest,
@@ -15,22 +17,33 @@ export async function PATCH(
 ) {
   if (hasForeignOrigin(request)) return routeFailure("Invalid origin.", 403);
   const { id } = await context.params;
-  const input = await readJsonBody(request);
-  if (!input) return routeFailure("Expected a JSON request.", 400);
+  const formData = await request.formData().catch(() => null);
+  if (!formData) return routeFailure("Expected a multipart form request.", 400);
 
-  const parsed = updatePaymentMethodSchema.safeParse(input);
-  if (!parsed.success) {
-    return routeFailure(
-      parsed.error.issues[0]?.message ?? "Invalid payment method update.",
-      400,
-    );
+  if (!formData.has("name") && !formData.has("qr_image")) {
+    return routeFailure("Nothing to update.", 400);
+  }
+  if (formData.has("name")) {
+    const name = paymentMethodNameSchema.safeParse(formData.get("name"));
+    if (!name.success) {
+      return routeFailure(name.error.issues[0]?.message ?? "Invalid name.", 400);
+    }
+  }
+  if (formData.has("qr_image")) {
+    const file = qrImageFileSchema.safeParse(formData.get("qr_image"));
+    if (!file.success) {
+      return routeFailure(
+        file.error.issues[0]?.message ?? "Invalid QR image.",
+        400,
+      );
+    }
   }
 
   const result = await adminRouteRequest<PaymentMethodRecord>(
     `payment-methods/${encodeURIComponent(id)}`,
     {
       method: "PATCH",
-      body: JSON.stringify(parsed.data),
+      body: formData,
     },
   );
   return result.error ?? routeSuccess(result.data, "Payment method updated.");

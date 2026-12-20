@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { ChevronLeftIcon } from "@/components/ui/chevron-left";
 import { DeleteIcon } from "@/components/ui/delete";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,24 +21,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { UploadIcon } from "@/components/ui/upload";
+import { XIcon } from "@/components/ui/x";
 import { FALLBACK_ERROR_MESSAGE } from "@/lib/api";
 import { categoryApi, type CategoryRecord } from "@/lib/categories";
 import { productApi, type ProductRecord, type ProductWritePlan } from "@/lib/products";
 import {
-  centsToDollars,
+  amountToPriceInput,
   createEmptyPlan,
-  dollarsToCents,
+  priceInputToAmount,
   type PlanFormValues,
   PLAN_INTERVAL_LABELS,
   PLAN_INTERVAL_UNITS,
   PRODUCT_DESCRIPTION_LIMIT,
+  PRODUCT_GALLERY_MAX,
   PRODUCT_NAME_LIMIT,
   productFormSchema,
   productImageFileSchema,
   type ProductFormValues,
+  type ProductImageRecord,
 } from "@/lib/product-validation";
 import { RichTextEditor } from "./rich-text-editor";
 import { toast } from "@/lib/toast";
@@ -51,8 +57,7 @@ function productToForm(product: ProductRecord): ProductFormValues {
   const plans = product.plans.length
     ? product.plans.map((plan) => ({
         name: plan.name,
-        dataLabel: plan.dataLabel ?? "",
-        price: centsToDollars(plan.priceCents),
+        price: amountToPriceInput(plan.priceCents),
         isDefault: plan.isDefault,
         intervalCount: plan.intervalCount != null ? String(plan.intervalCount) : "",
         intervalUnit: (plan.intervalUnit ?? "") as PlanFormValues["intervalUnit"],
@@ -67,7 +72,33 @@ function productToForm(product: ProductRecord): ProductFormValues {
   };
 }
 
-export function ProductForm({ id }: { id?: string }) {
+/** A gallery slot: an image already on the server, or a newly picked file. */
+type GalleryItem =
+  | { kind: "existing"; id: string; url: string }
+  | { kind: "new"; file: File; previewUrl: string };
+
+/**
+ * Resolves a gallery slot to an uploadable file. The backend replaces the whole
+ * gallery on save, so kept server images are re-fetched and re-uploaded.
+ */
+async function galleryItemToFile(item: GalleryItem): Promise<File> {
+  if (item.kind === "new") return item.file;
+  const response = await fetch(item.url);
+  if (!response.ok) throw new Error("Could not load an existing gallery image");
+  const blob = await response.blob();
+  const name = item.url.split("/").at(-1) || "image.png";
+  return new File([blob], name, { type: blob.type || "image/png" });
+}
+
+export function ProductForm({
+  id,
+  title,
+  subtitle,
+}: {
+  id?: string;
+  title: string;
+  subtitle: string;
+}) {
   const isEdit = Boolean(id);
   const router = useRouter();
 
@@ -76,8 +107,9 @@ export function ProductForm({ id }: { id?: string }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [plansError, setPlansError] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
-  const [reloadToken, setReloadToken] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [planToDelete, setPlanToDelete] = useState<number | null>(null);
 
   const [existingImage, setExistingImage] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -85,6 +117,15 @@ export function ProductForm({ id }: { id?: string }) {
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrlRef = useRef<string | null>(null);
+
+  // Gallery (1–5): existing images stay unless removed; newly added files sit
+  // alongside them in one list. `galleryDirty` tracks whether the set changed so
+  // an untouched gallery is left as-is on save.
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [galleryDirty, setGalleryDirty] = useState(false);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const galleryUrlsRef = useRef<string[]>([]);
 
   const {
     register,
@@ -112,6 +153,7 @@ export function ProductForm({ id }: { id?: string }) {
   useEffect(() => {
     return () => {
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      galleryUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -127,6 +169,14 @@ export function ProductForm({ id }: { id?: string }) {
           if (controller.signal.aborted) return;
           reset(productToForm(product));
           setExistingImage(product.image);
+          setGalleryItems(
+            product.images.map((img) => ({
+              kind: "existing" as const,
+              id: img.id,
+              url: img.url,
+            })),
+          );
+          setGalleryDirty(false);
         }
         setLoadError(null);
       } catch (error) {
@@ -138,7 +188,7 @@ export function ProductForm({ id }: { id?: string }) {
     }
     load();
     return () => controller.abort();
-  }, [id, isEdit, reloadToken, reset]);
+  }, [id, isEdit, reset]);
 
   function clearPendingImage() {
     if (objectUrlRef.current) {
@@ -164,6 +214,55 @@ export function ProductForm({ id }: { id?: string }) {
     setImageError(null);
   }
 
+  function addGalleryFiles(incoming: File[]) {
+    if (incoming.length === 0) return;
+    const accepted: File[] = [];
+    for (const file of incoming) {
+      const parsed = productImageFileSchema.safeParse(file);
+      if (!parsed.success) {
+        setGalleryError(parsed.error.issues[0]?.message ?? "Invalid image file.");
+        return;
+      }
+      accepted.push(parsed.data);
+    }
+    if (galleryItems.length + accepted.length > PRODUCT_GALLERY_MAX) {
+      setGalleryError(`Add at most ${PRODUCT_GALLERY_MAX} gallery images.`);
+      return;
+    }
+    const items: GalleryItem[] = accepted.map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      galleryUrlsRef.current.push(previewUrl);
+      return { kind: "new", file, previewUrl };
+    });
+    setGalleryItems((prev) => [...prev, ...items]);
+    setGalleryDirty(true);
+    setGalleryError(null);
+  }
+
+  function removeGalleryItem(index: number) {
+    setGalleryItems((prev) => {
+      const item = prev[index];
+      if (item?.kind === "new") {
+        URL.revokeObjectURL(item.previewUrl);
+        galleryUrlsRef.current = galleryUrlsRef.current.filter(
+          (url) => url !== item.previewUrl,
+        );
+      }
+      return prev.filter((_, i) => i !== index);
+    });
+    setGalleryDirty(true);
+    setGalleryError(null);
+  }
+
+  function resetGalleryFromRecord(images: ProductImageRecord[]) {
+    galleryUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    galleryUrlsRef.current = [];
+    setGalleryItems(
+      images.map((img) => ({ kind: "existing", id: img.id, url: img.url })),
+    );
+    setGalleryDirty(false);
+  }
+
   function makeDefault(index: number) {
     const plans = getValues("plans");
     plans.forEach((_, i) =>
@@ -187,7 +286,7 @@ export function ProductForm({ id }: { id?: string }) {
   }
 
   const activeImageUrl = previewUrl ?? existingImage;
-  const dirty = isDirty || Boolean(pendingFile);
+  const dirty = isDirty || Boolean(pendingFile) || galleryDirty;
 
   const onSubmit = handleSubmit(async (values) => {
     setSaveError(null);
@@ -195,6 +294,19 @@ export function ProductForm({ id }: { id?: string }) {
 
     if (!pendingFile && !existingImage) {
       setImageError("Product image is required.");
+      return;
+    }
+    // Gallery holds 1–5 images; on edit it only changes if the user edited it.
+    const galleryChanged = !isEdit || galleryDirty;
+    if (
+      galleryChanged &&
+      (galleryItems.length < 1 || galleryItems.length > PRODUCT_GALLERY_MAX)
+    ) {
+      setGalleryError(
+        galleryItems.length < 1
+          ? "Add at least one gallery image."
+          : `Add at most ${PRODUCT_GALLERY_MAX} gallery images.`,
+      );
       return;
     }
     if (values.plans.length === 0) {
@@ -206,10 +318,22 @@ export function ProductForm({ id }: { id?: string }) {
       return;
     }
 
+    // Build the gallery upload set (kept server images are re-fetched as files).
+    let galleryImages: File[] | undefined;
+    if (galleryChanged) {
+      try {
+        galleryImages = await Promise.all(galleryItems.map(galleryItemToFile));
+      } catch {
+        setGalleryError(
+          "Couldn't prepare the gallery images. Please re-add them and try again.",
+        );
+        return;
+      }
+    }
+
     const plans: ProductWritePlan[] = values.plans.map((plan, index) => ({
       name: plan.name.trim(),
-      ...(plan.dataLabel.trim() ? { dataLabel: plan.dataLabel.trim() } : {}),
-      priceCents: dollarsToCents(plan.price),
+      priceCents: priceInputToAmount(plan.price),
       isDefault: plan.isDefault,
       sortOrder: index,
       ...(plan.intervalUnit !== "" && plan.intervalCount !== ""
@@ -230,13 +354,19 @@ export function ProductForm({ id }: { id?: string }) {
         const updated = await productApi.update(id, {
           ...base,
           image: pendingFile ?? undefined,
+          galleryImages,
         });
         reset(productToForm(updated));
         setExistingImage(updated.image);
+        resetGalleryFromRecord(updated.images);
         clearPendingImage();
         toast.add({ type: "success", title: "Product saved.", timeout: 4000 });
       } else {
-        await productApi.create({ ...base, image: pendingFile! });
+        await productApi.create({
+          ...base,
+          image: pendingFile!,
+          galleryImages: galleryImages!,
+        });
         toast.add({ type: "success", title: "Product created.", timeout: 4000 });
         router.push("/products");
       }
@@ -248,7 +378,6 @@ export function ProductForm({ id }: { id?: string }) {
 
   async function handleDelete() {
     if (!id) return;
-    if (!window.confirm("Delete this product? This can't be undone.")) return;
     setDeleting(true);
     setSaveError(null);
     try {
@@ -258,6 +387,7 @@ export function ProductForm({ id }: { id?: string }) {
     } catch {
       setSaveError("Couldn't delete this product. Please try again.");
       setDeleting(false);
+      setConfirmOpen(false);
     }
   }
 
@@ -265,6 +395,29 @@ export function ProductForm({ id }: { id?: string }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-1 flex-col">
+      <header className="mb-8 flex w-full max-w-4xl flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-3xl font-bold tracking-tight">
+            {title}
+          </h1>
+          <p className="mt-2 text-muted-foreground">{subtitle}</p>
+        </div>
+        {isEdit ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="h-10 gap-2 px-4 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            loading={deleting}
+            disabled={busy || loading || Boolean(loadError)}
+            onClick={() => setConfirmOpen(true)}
+          >
+            <DeleteIcon size={16} />
+            Delete
+          </Button>
+        ) : null}
+      </header>
+
       <section className="w-full max-w-4xl space-y-5 pb-6">
         {saveError ? (
           <div
@@ -278,28 +431,10 @@ export function ProductForm({ id }: { id?: string }) {
         {loading ? (
           <Skeleton className="h-96 rounded-xl" />
         ) : loadError ? (
-          <div className="rounded-2xl border border-dashed border-destructive/40 bg-card p-10 text-center">
-            <p className="font-heading text-base font-medium">
-              Could not load this page
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-4"
-              onClick={() => {
-                setLoading(true);
-                setLoadError(null);
-                setReloadToken((token) => token + 1);
-              }}
-            >
-              Try again
-            </Button>
-          </div>
+          <ErrorState message={loadError} />
         ) : (
           <>
-            <Card className="rounded-xl border border-border bg-card py-8 shadow-sm ring-0">
-              <CardContent className="space-y-6 px-8">
+            <div className="space-y-6">
                 <div className="space-y-2">
                   <Label htmlFor="product-name">Name</Label>
                   <Input
@@ -321,7 +456,7 @@ export function ProductForm({ id }: { id?: string }) {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="product-description">Short description</Label>
+                  <Label htmlFor="product-description">Description</Label>
                   <Textarea
                     id="product-description"
                     rows={2}
@@ -445,6 +580,97 @@ export function ProductForm({ id }: { id?: string }) {
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="product-gallery">
+                    Gallery images{" "}
+                    <span className="text-muted-foreground">(1–5)</span>
+                  </Label>
+                  <input
+                    ref={galleryInputRef}
+                    id="product-gallery"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    multiple
+                    disabled={busy}
+                    className="sr-only"
+                    onChange={(event) => {
+                      addGalleryFiles(Array.from(event.target.files ?? []));
+                      event.target.value = "";
+                    }}
+                  />
+                  <div
+                    className={`rounded-xl border bg-transparent p-4 dark:bg-input/30 ${
+                      galleryError ? "border-destructive/50" : "border-input"
+                    }`}
+                  >
+                    {galleryItems.length > 0 ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                          {galleryItems.map((item, index) => {
+                            const src =
+                              item.kind === "new" ? item.previewUrl : item.url;
+                            const key =
+                              item.kind === "new" ? item.previewUrl : item.id;
+                            return (
+                              <div
+                                key={key}
+                                className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted"
+                              >
+                                <Image
+                                  src={src}
+                                  alt=""
+                                  fill
+                                  unoptimized
+                                  sizes="(max-width: 640px) 50vw, 220px"
+                                  className="object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Remove gallery image ${index + 1}`}
+                                  disabled={busy}
+                                  onClick={() => removeGalleryItem(index)}
+                                  className="absolute right-2 top-2 flex size-7 cursor-pointer items-center justify-center rounded-full bg-background/80 text-muted-foreground opacity-0 shadow-sm backdrop-blur-sm transition hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <XIcon size={14} />
+                                </button>
+                              </div>
+                            );
+                          })}
+                          {galleryItems.length < PRODUCT_GALLERY_MAX ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => galleryInputRef.current?.click()}
+                              className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input text-muted-foreground transition hover:border-primary/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <PlusIcon size={22} />
+                              <span className="text-xs font-medium">Add image</span>
+                            </button>
+                          ) : null}
+                        </div>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => galleryInputRef.current?.click()}
+                        className="flex min-h-44 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input text-muted-foreground transition hover:border-primary/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <UploadIcon size={26} />
+                        <span className="text-sm font-medium text-foreground">
+                          Upload images
+                        </span>
+                        <span className="text-xs">
+                          PNG, JPEG, or WebP. Up to 5 images, 5 MB each.
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                  {galleryError ? (
+                    <p className="text-xs text-destructive">{galleryError}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="product-data">Details</Label>
                   <Controller
                     control={control}
@@ -469,11 +695,13 @@ export function ProductForm({ id }: { id?: string }) {
                     </p>
                   ) : null}
                 </div>
-              </CardContent>
-            </Card>
+            </div>
 
-            <Card className="rounded-xl border border-border bg-card py-8 shadow-sm ring-0">
-              <CardContent className="space-y-5 px-8">
+            <div className="py-10">
+              <Separator />
+            </div>
+
+            <div className="space-y-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="font-heading text-base font-semibold">Plans</h2>
@@ -484,8 +712,8 @@ export function ProductForm({ id }: { id?: string }) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    className="gap-2"
+                    size="lg"
+                    className="h-10 gap-2 px-4"
                     disabled={busy}
                     onClick={addPlan}
                   >
@@ -505,15 +733,15 @@ export function ProductForm({ id }: { id?: string }) {
                     return (
                       <div
                         key={field.id}
-                        className="rounded-xl border border-border bg-muted/20 p-4"
+                        className="rounded-lg border border-border bg-card p-5"
                       >
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium">
+                        <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-sm font-semibold">
                               Plan {index + 1}
                             </span>
                             {isDefault ? (
-                              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
+                              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                                 Default
                               </span>
                             ) : (
@@ -521,7 +749,7 @@ export function ProductForm({ id }: { id?: string }) {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 px-2 text-xs"
+                                className="h-6 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
                                 disabled={busy}
                                 onClick={() => makeDefault(index)}
                               >
@@ -535,14 +763,14 @@ export function ProductForm({ id }: { id?: string }) {
                             size="icon-sm"
                             disabled={busy || fields.length === 1}
                             aria-label={`Remove plan ${index + 1}`}
-                            className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => removePlan(index)}
+                            className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setPlanToDelete(index)}
                           >
                             <DeleteIcon size={16} />
                           </Button>
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-4 pt-4 sm:grid-cols-2">
                           <div className="space-y-2">
                             <Label htmlFor={`plan-${index}-name`}>Plan name</Label>
                             <Input
@@ -562,21 +790,21 @@ export function ProductForm({ id }: { id?: string }) {
 
                           <div className="space-y-2">
                             <Label htmlFor={`plan-${index}-price`}>
-                              Price (USD)
+                              Price (MMK)
                             </Label>
                             <div className="relative">
-                              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                                $
-                              </span>
                               <Input
                                 id={`plan-${index}-price`}
-                                className="h-10 pl-7"
-                                inputMode="decimal"
-                                placeholder="5.00"
+                                className="h-10 pr-10"
+                                inputMode="numeric"
+                                placeholder="5000"
                                 disabled={busy}
                                 aria-invalid={Boolean(planErrors?.price)}
                                 {...register(`plans.${index}.price`)}
                               />
+                              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                                Ks
+                              </span>
                             </div>
                             {planErrors?.price?.message ? (
                               <p className="text-xs text-destructive">
@@ -586,33 +814,8 @@ export function ProductForm({ id }: { id?: string }) {
                           </div>
 
                           <div className="space-y-2">
-                            <Label htmlFor={`plan-${index}-data-label`}>
-                              Data label{" "}
-                              <span className="text-muted-foreground">
-                                (optional)
-                              </span>
-                            </Label>
-                            <Input
-                              id={`plan-${index}-data-label`}
-                              className="h-10"
-                              placeholder="e.g. 100 GB data"
-                              disabled={busy}
-                              aria-invalid={Boolean(planErrors?.dataLabel)}
-                              {...register(`plans.${index}.dataLabel`)}
-                            />
-                            {planErrors?.dataLabel?.message ? (
-                              <p className="text-xs text-destructive">
-                                {planErrors.dataLabel.message}
-                              </p>
-                            ) : null}
-                          </div>
-
-                          <div className="space-y-2">
                             <Label htmlFor={`plan-${index}-interval-count`}>
-                              Billing period{" "}
-                              <span className="text-muted-foreground">
-                                (optional)
-                              </span>
+                              Billing period
                             </Label>
                             <div className="flex gap-2">
                               <Input
@@ -633,7 +836,12 @@ export function ProductForm({ id }: { id?: string }) {
                                     onValueChange={field.onChange}
                                     disabled={busy}
                                   >
-                                    <SelectTrigger className="h-10 flex-1">
+                                    <SelectTrigger
+                                      className="h-10 flex-1"
+                                      aria-invalid={Boolean(
+                                        planErrors?.intervalUnit,
+                                      )}
+                                    >
                                       <SelectValue placeholder="Unit" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -647,9 +855,15 @@ export function ProductForm({ id }: { id?: string }) {
                                 )}
                               />
                             </div>
-                            {planErrors?.intervalCount?.message ? (
+                            {(planErrors?.intervalCount ?? planErrors?.intervalUnit)
+                              ?.message ? (
                               <p className="text-xs text-destructive">
-                                {planErrors.intervalCount.message}
+                                {
+                                  (
+                                    planErrors?.intervalCount ??
+                                    planErrors?.intervalUnit
+                                  )?.message
+                                }
                               </p>
                             ) : null}
                           </div>
@@ -658,30 +872,24 @@ export function ProductForm({ id }: { id?: string }) {
                     );
                   })}
                 </div>
-              </CardContent>
-            </Card>
+            </div>
           </>
         )}
       </section>
 
       <div className="sticky bottom-0 z-20 mt-auto -mx-5 -mb-8 border-t border-border bg-background/95 px-5 py-3 backdrop-blur-sm md:-mx-10 md:-mb-10 md:px-10">
         <div className="flex w-full items-center justify-between gap-3">
-          {isEdit ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="h-10 gap-2 px-4 text-destructive hover:bg-destructive/10 hover:text-destructive"
-              loading={deleting}
-              disabled={busy || loading || Boolean(loadError)}
-              onClick={handleDelete}
-            >
-              <DeleteIcon size={16} />
-              Delete
-            </Button>
-          ) : (
-            <span />
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="h-10 gap-2 px-4"
+            disabled={busy}
+            onClick={() => router.back()}
+          >
+            <ChevronLeftIcon size={16} />
+            Go back
+          </Button>
           <Button
             type="submit"
             size="lg"
@@ -695,6 +903,32 @@ export function ProductForm({ id }: { id?: string }) {
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Delete product?"
+        description="This can't be undone."
+        confirmLabel="Delete"
+        destructive
+        loading={deleting}
+        onConfirm={handleDelete}
+      />
+
+      <ConfirmDialog
+        open={planToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPlanToDelete(null);
+        }}
+        title="Remove this plan?"
+        description="This removes the plan from the product."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => {
+          if (planToDelete !== null) removePlan(planToDelete);
+          setPlanToDelete(null);
+        }}
+      />
     </form>
   );
 }

@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryManager } from "./_components/category-manager";
 
 export default function CategoriesPage() {
@@ -11,7 +13,13 @@ export default function CategoriesPage() {
           Manage the product categories shown on the Conyet storefront.
         </p>
       </div>
-      <CategoryManager />
+      {/* The manager renders animated (motion) icons, which read the clock
+          during render; a Suspense boundary keeps that out of the prerender. */}
+      <Suspense
+        fallback={<Skeleton className="h-96 w-full max-w-4xl rounded-xl" />}
+      >
+        <CategoryManager />
+      </Suspense>
     </div>
   );
 }

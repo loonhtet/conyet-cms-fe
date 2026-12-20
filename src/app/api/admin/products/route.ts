@@ -6,6 +6,7 @@ import {
   routeSuccess,
 } from "@/lib/admin-route";
 import {
+  productGalleryFilesSchema,
   productImageFileSchema,
   productListSchema,
   productRecordSchema,
@@ -36,6 +37,16 @@ export async function POST(request: NextRequest) {
   if (!image.success) {
     return routeFailure(
       image.error.issues[0]?.message ?? "A product image is required.",
+      400,
+    );
+  }
+
+  const gallery = productGalleryFilesSchema.safeParse(
+    formData.getAll("galleryImages"),
+  );
+  if (!gallery.success) {
+    return routeFailure(
+      gallery.error.issues[0]?.message ?? "Add 1–5 gallery images.",
       400,
     );
   }

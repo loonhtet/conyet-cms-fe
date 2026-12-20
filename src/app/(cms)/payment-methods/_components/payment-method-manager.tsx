@@ -26,7 +26,6 @@ import {
   PAYMENT_METHOD_NAME_LIMIT,
   PAYMENT_METHOD_QR_ACCEPTED_TYPES,
   paymentMethodNameSchema,
-  paymentMethodQrImageSchema,
   qrImageFileSchema,
 } from "@/lib/payment-method-validation";
 import { toast } from "@/lib/toast";
@@ -228,11 +227,9 @@ export function PaymentMethodManager() {
         if (!fileResult.success) {
           return [{ key: row.key, message: fileResult.error.issues[0].message }];
         }
-      } else {
-        const urlResult = paymentMethodQrImageSchema.safeParse(row.qr_image);
-        if (!urlResult.success) {
-          return [{ key: row.key, message: "QR image file is required" }];
-        }
+      } else if (!row.saved) {
+        // A new method needs an uploaded file; a saved one keeps its image.
+        return [{ key: row.key, message: "QR image file is required" }];
       }
       return [];
     });
@@ -267,23 +264,12 @@ export function PaymentMethodManager() {
 
     for (let index = 0; index < nextRows.length; index += 1) {
       const row = nextRows[index];
-      let qrImageUrl = row.qr_image;
-
-      if (row.pendingFile) {
-        try {
-          const uploaded = await paymentMethodApi.uploadQrImage(row.pendingFile);
-          qrImageUrl = uploaded.url;
-        } catch (error) {
-          failures.push(errorMessage(error));
-          continue;
-        }
-      }
 
       if (!row.saved) {
         try {
           const created = await paymentMethodApi.create({
             name: row.name,
-            qr_image: qrImageUrl,
+            file: row.pendingFile!,
           });
           revokeUrl(row.previewUrl);
           renamedKeys.set(row.key, created.id);
@@ -296,7 +282,7 @@ export function PaymentMethodManager() {
 
       const patch: PaymentMethodWrite = {};
       if (row.saved.name !== row.name) patch.name = row.name;
-      if (row.saved.qr_image !== qrImageUrl) patch.qr_image = qrImageUrl;
+      if (row.pendingFile) patch.file = row.pendingFile;
 
       if (Object.keys(patch).length === 0) {
         continue;
@@ -535,7 +521,7 @@ export function PaymentMethodManager() {
                             <p className="text-xs text-muted-foreground">
                               {row.pendingFile
                                 ? row.pendingFile.name
-                                : "PNG, JPEG, WebP, or GIF up to 5 MB."}
+                                : "PNG, JPEG, or WebP up to 5 MB."}
                             </p>
                           </div>
                         </div>
