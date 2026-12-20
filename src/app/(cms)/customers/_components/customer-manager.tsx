@@ -35,7 +35,7 @@ import {
 const PAGE_SIZE = 10;
 
 const STATUS_ITEMS: Record<string, string> = {
-  ALL: "All",
+  ALL: "All status",
   active: "Active",
   archived: "Archived",
 };
@@ -142,10 +142,10 @@ export function CustomerManager() {
               onValueChange={(value) => changeStatus((value as CustomerStatus | "ALL") ?? "ALL")}
             >
               <SelectTrigger className="h-10 w-44 sm:ml-auto">
-                <SelectValue placeholder="All" />
+                <SelectValue placeholder="All status" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All</SelectItem>
+                <SelectItem value="ALL">All status</SelectItem>
                 <SelectItem value="active">Active</SelectItem>
                 <SelectItem value="archived">Archived</SelectItem>
               </SelectContent>

@@ -34,7 +34,7 @@ import { OrderStatusBadge } from "./order-status-badge";
 const PAGE_SIZE = 10;
 
 const FILTERS: Array<{ label: string; value: OrderStatus | "ALL" }> = [
-  { label: "All", value: "ALL" },
+  { label: "All status", value: "ALL" },
   { label: "Pending", value: "PENDING" },
   { label: "Approved", value: "APPROVED" },
   { label: "Rejected", value: "REJECTED" },
@@ -197,7 +197,7 @@ export function OrderManager() {
                 onValueChange={(value) => changeFilter(value as OrderStatus | "ALL")}
               >
                 <SelectTrigger className="h-10 w-44">
-                  <SelectValue placeholder="All" />
+                  <SelectValue placeholder="All status" />
                 </SelectTrigger>
                 <SelectContent>
                   {FILTERS.map((filter) => (

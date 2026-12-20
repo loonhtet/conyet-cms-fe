@@ -9,7 +9,6 @@ import { z } from "zod";
 import { AUTH_ROUTES } from "@/navigation/auth-routes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AtSignIcon } from "@/components/ui/at-sign";
 import { AuthCard } from "../_components/auth-card";
 import { Field, FormError, authControlClass } from "../_components/auth-field";
 import { authErrorMessage, submitAuth } from "@/lib/auth-client";
@@ -46,8 +45,6 @@ export default function ForgotPasswordPage() {
     <AuthCard
       eyebrow="Step 1 of 3"
       title="Forgot your password?"
-      description="Enter the email tied to your admin account and we will send a 6-digit code to verify it is you."
-      icon={<AtSignIcon size={22} />}
       footer={
         <>
           Remembered it?{" "}
@@ -70,7 +67,6 @@ export default function ForgotPasswordPage() {
           id="email"
           label="Email"
           error={errors.email?.message}
-          hint="Use the address your invite was sent to."
         >
           <Input
             id="email"

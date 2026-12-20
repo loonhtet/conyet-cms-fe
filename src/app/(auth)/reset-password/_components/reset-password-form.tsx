@@ -74,7 +74,6 @@ export function ResetPasswordForm({ hasToken }: { hasToken: boolean }) {
     <AuthCard
       eyebrow="Step 3 of 3"
       title="Set a new password"
-      description="Choose a password you have not used before. You will use it the next time you sign in."
       footer={
         <Link
           href={AUTH_ROUTES.login}

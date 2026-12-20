@@ -147,13 +147,7 @@ function VerifyOtpContent() {
               ))}
             </InputOTPGroup>
           </InputOTP>
-          {error ? (
-            <FormError message={error} />
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Paste the code and it will submit on its own.
-            </p>
-          )}
+          {error ? <FormError message={error} /> : null}
         </div>
 
         <Button

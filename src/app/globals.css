@@ -185,3 +185,47 @@
     animation: text-shimmer 1.4s linear infinite;
   }
 }
+
+/* Decorative aurora background for the auth left panel (literals kept out of JSX). */
+.auth-aside-dark {
+  background: #100e0b;
+}
+.auth-aurora {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.auth-aurora-1 {
+  filter: blur(122px);
+  mix-blend-mode: screen;
+  background: linear-gradient(154deg, transparent 18%, rgba(12, 72, 61, 0.06) 29%, rgba(0, 190, 80, 0.4) 36%, rgb(255, 255, 255) 42%, rgba(73, 207, 158, 0.32) 48%, rgba(38, 158, 119, 0.22) 55%, rgba(29, 185, 84, 0.3) 62%, rgba(15, 76, 65, 0.08) 68%, transparent 82%);
+}
+.auth-aurora-2 {
+  filter: blur(108px);
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  background: linear-gradient(128deg, transparent 28%, rgba(15, 82, 96, 0.06) 38%, rgba(0, 190, 80, 0.35) 43%, rgb(255, 255, 255) 48%, rgba(73, 207, 158, 0.22) 52%, rgba(29, 185, 84, 0.25) 57%, rgba(30, 102, 80, 0.1) 62%, transparent 76%);
+}
+.auth-aurora-3 {
+  filter: blur(101px);
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  background: radial-gradient(ellipse 78% 20% at 51% 53%, rgba(65, 183, 155, 0.24) 0%, rgba(30, 102, 91, 0.1) 45%, transparent 82%);
+}
+.auth-aurora-4 {
+  filter: blur(252px);
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse 48% 9% at 52% 50%, rgba(190, 255, 226, 0.14) 0%, rgba(91, 195, 163, 0.06) 45%, transparent 80%);
+}
+.auth-aurora-5 {
+  filter: blur(115px);
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+  background: linear-gradient(to top, rgba(1, 5, 13, 0.9) 0%, rgba(2, 7, 16, 0.58) 28%, rgba(3, 9, 20, 0.2) 55%, transparent 78%);
+}
+.auth-aurora-6 {
+  filter: blur(198px);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+  background: radial-gradient(ellipse 50% 28% at 72% 18%, rgba(0, 190, 80, 0.1) 0%, rgba(38, 158, 119, 0.05) 45%, transparent 82%);
+}

@@ -47,9 +47,7 @@ export default function LoginPage() {
 
   return (
     <AuthCard
-      eyebrow="Admin workspace"
       title="Sign in to Conyet CMS"
-      description="Welcome back. Use your admin account to pick up where you left off."
       footer={
         <>
           Having trouble?{" "}
