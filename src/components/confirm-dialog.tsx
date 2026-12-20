@@ -17,6 +17,10 @@ type ConfirmDialogProps = {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: ReactNode;
+  /** Optional content rendered between the description and the action buttons. */
+  children?: ReactNode;
+  /** Extra classes for the dialog panel, e.g. to widen it for a form. */
+  contentClassName?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void;
@@ -35,6 +39,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
+  children,
+  contentClassName,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   onConfirm,
@@ -50,13 +56,14 @@ export function ConfirmDialog({
         onOpenChange(next);
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent className={contentClassName}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? (
             <AlertDialogDescription>{description}</AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction

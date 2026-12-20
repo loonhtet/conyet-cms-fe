@@ -73,17 +73,21 @@ export function OrderDetail({ id }: { id: string }) {
   }
 
   function requestReject() {
-    const parsed = rejectOrderSchema.safeParse({ rejectionReason });
-    if (!parsed.success) {
-      setRejectError(parsed.error.issues[0]?.message ?? "Enter a rejection reason.");
-      return;
-    }
+    setRejectError(null);
     setConfirm("reject");
   }
 
   async function runConfirmed() {
     const which = confirm;
     if (!which) return;
+    // The rejection reason is entered in the confirm dialog, so validate it here.
+    if (which === "reject") {
+      const parsed = rejectOrderSchema.safeParse({ rejectionReason });
+      if (!parsed.success) {
+        setRejectError(parsed.error.issues[0]?.message ?? "Enter a rejection reason.");
+        return;
+      }
+    }
     setAction(which);
     try {
       const updated =
@@ -252,40 +256,6 @@ export function OrderDetail({ id }: { id: string }) {
                       <p className="text-xs text-destructive">{deliveryError}</p>
                     ) : null}
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="rejection-reason">Rejection reason</Label>
-                    <Textarea
-                      id="rejection-reason"
-                      rows={2}
-                      value={rejectionReason}
-                      disabled={busy}
-                      aria-invalid={Boolean(rejectError)}
-                      onChange={(event) => {
-                        setRejectionReason(event.target.value);
-                        if (rejectError) setRejectError(null);
-                      }}
-                    />
-                    {rejectError ? (
-                      <p className="text-xs text-destructive">{rejectError}</p>
-                    ) : null}
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {REJECTION_PRESETS.map((preset) => (
-                        <Button
-                          key={preset}
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => {
-                            setRejectionReason(preset);
-                            if (rejectError) setRejectError(null);
-                          }}
-                        >
-                          {preset}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
                 </CardContent>
               </Card>
             ) : order.status === "APPROVED" ? (
@@ -358,19 +328,62 @@ export function OrderDetail({ id }: { id: string }) {
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(next) => {
-          if (!next) setConfirm(null);
+          if (!next) {
+            setConfirm(null);
+            setRejectError(null);
+          }
         }}
         title={confirm === "reject" ? "Reject this order?" : "Approve this order?"}
         description={
           confirm === "reject"
-            ? "The buyer will be notified the order was rejected. This can't be undone."
+            ? undefined
             : "The delivery content will be sent to the buyer and the product marked as delivered. This can't be undone."
         }
         confirmLabel={confirm === "reject" ? "Reject" : "Approve"}
         destructive={confirm === "reject"}
         loading={busy}
         onConfirm={runConfirmed}
-      />
+        contentClassName="max-w-sm sm:max-w-md"
+      >
+        {confirm === "reject" ? (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="rejection-reason">Rejection reason</Label>
+              <Textarea
+                id="rejection-reason"
+                rows={4}
+                value={rejectionReason}
+                disabled={busy}
+                aria-invalid={Boolean(rejectError)}
+                onChange={(event) => {
+                  setRejectionReason(event.target.value);
+                  if (rejectError) setRejectError(null);
+                }}
+              />
+              {rejectError ? (
+                <p className="text-xs text-destructive">{rejectError}</p>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {REJECTION_PRESETS.map((preset) => (
+                <Button
+                  key={preset}
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setRejectionReason(preset);
+                    if (rejectError) setRejectError(null);
+                  }}
+                >
+                  {preset}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }
