@@ -31,7 +31,7 @@ export const adminApi = {
       .then((result) => result.data),
   invite: (input: AdminInviteInput) =>
     api
-      .post<{ email: string; expiresAt: string }>(endpoint("/invite"), input, {
+      .post<{ email: string; expiresAt: string }>(endpoint(), input, {
         toast: false,
       })
       .then((result) => result.data),
