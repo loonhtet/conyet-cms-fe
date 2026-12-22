@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ErrorState } from "@/components/error-state";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -14,11 +13,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { errorMessage, formatDate } from "@/lib/format";
 import { formatKyat } from "@/lib/money";
 import type { OrderRecord } from "@/lib/order-validation";
 import { formatOrderNumber, orderApi } from "@/lib/orders";
-import { OrderStatusBadge } from "../orders/_components/order-status-badge";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 
 const LIMIT = 5;
 

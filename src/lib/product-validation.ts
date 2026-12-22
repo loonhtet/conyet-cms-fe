@@ -56,6 +56,14 @@ export const productImageRecordSchema = z.object({
 
 export type ProductImageRecord = z.infer<typeof productImageRecordSchema>;
 
+export const PRODUCT_FULFILLMENTS = ["MANUAL", "OUTLINE_VPN"] as const;
+export const productFulfillmentSchema = z.enum(PRODUCT_FULFILLMENTS);
+export type ProductFulfillment = z.infer<typeof productFulfillmentSchema>;
+export const PRODUCT_FULFILLMENT_LABELS: Record<ProductFulfillment, string> = {
+  MANUAL: "Manual",
+  OUTLINE_VPN: "Outline VPN",
+};
+
 export const productRecordSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -63,6 +71,7 @@ export const productRecordSchema = z.object({
   data: z.string(),
   image: z.string(),
   categoryId: z.string(),
+  fulfillmentType: productFulfillmentSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   category: productCategoryRefSchema,
@@ -185,6 +194,7 @@ export const productFormSchema = z
       .min(1, "Details are required")
       .max(PRODUCT_DATA_LIMIT, "Details are too long"),
     categoryId: z.string().trim().min(1, "Select a category"),
+    fulfillmentType: productFulfillmentSchema,
     // Collection-level rules (at least one plan, exactly one default) are
     // enforced in the form UI and a submit guard; the backend re-validates them.
     plans: z.array(planFormSchema).max(PLANS_MAX, `Add at most ${PLANS_MAX} plans`),

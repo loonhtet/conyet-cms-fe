@@ -38,6 +38,8 @@ import {
   PLAN_INTERVAL_UNITS,
   PLAN_NAME_LIMIT,
   PRODUCT_DESCRIPTION_LIMIT,
+  PRODUCT_FULFILLMENT_LABELS,
+  PRODUCT_FULFILLMENTS,
   PRODUCT_GALLERY_MAX,
   PRODUCT_NAME_LIMIT,
   productFormSchema,
@@ -63,6 +65,7 @@ function productToForm(product: ProductRecord): ProductFormValues {
     description: product.description,
     data: product.data,
     categoryId: product.categoryId,
+    fulfillmentType: product.fulfillmentType,
     plans,
   };
 }
@@ -138,6 +141,7 @@ export function ProductForm({
       description: "",
       data: "",
       categoryId: "",
+      fulfillmentType: "MANUAL",
       plans: [createEmptyPlan(true)],
     },
   });
@@ -341,6 +345,7 @@ export function ProductForm({
       description: values.description.trim(),
       data: values.data,
       categoryId: values.categoryId,
+      fulfillmentType: values.fulfillmentType,
       plans,
     };
 
@@ -526,6 +531,39 @@ export function ProductForm({
                       {errors.categoryId.message}
                     </p>
                   ) : null}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="product-fulfillment">Fulfillment</Label>
+                  <Controller
+                    control={control}
+                    name="fulfillmentType"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={busy}
+                      >
+                        <SelectTrigger
+                          id="product-fulfillment"
+                          className="h-11 w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PRODUCT_FULFILLMENTS.map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {PRODUCT_FULFILLMENT_LABELS[type]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Outline VPN generates a unique access key automatically when
+                    an order is approved.
+                  </p>
                 </div>
 
                 <div className="space-y-2">

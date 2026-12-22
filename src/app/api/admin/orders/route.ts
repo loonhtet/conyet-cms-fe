@@ -8,6 +8,7 @@ export async function GET(request: NextRequest) {
     page: params.get("page") ?? undefined,
     limit: params.get("limit") ?? undefined,
     status: params.get("status") ?? undefined,
+    customerId: params.get("customerId") ?? undefined,
     productId: params.get("productId") ?? undefined,
     search: params.get("search") ?? undefined,
   });
@@ -18,6 +19,7 @@ export async function GET(request: NextRequest) {
     limit: String(query.data.limit),
   });
   if (query.data.status) search.set("status", query.data.status);
+  if (query.data.customerId) search.set("customerId", query.data.customerId);
   if (query.data.productId) search.set("productId", query.data.productId);
   if (query.data.search) search.set("search", query.data.search);
 

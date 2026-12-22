@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
 import { PlusIcon } from "@/components/ui/plus";
 import { ListPagination } from "@/components/list-pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -18,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { errorMessage, formatDate } from "@/lib/format";
 import { adminApi, type AdminRecord } from "@/lib/admins";
 import { InviteAdminDialog } from "./invite-admin-dialog";

@@ -32,6 +32,10 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     ],
   },
   {
+    label: "VPN Management",
+    children: [{ label: "Outline Servers", href: "/vpn-servers" }],
+  },
+  {
     label: "Account Management",
     children: [
       { label: "Admins", href: "/admins" },

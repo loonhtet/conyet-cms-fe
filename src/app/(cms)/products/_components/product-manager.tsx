@@ -8,7 +8,6 @@ import { ErrorState } from "@/components/error-state";
 import { ListPagination } from "@/components/list-pagination";
 import { Empty } from "@/components/ui/empty";
 import { PlusIcon } from "@/components/ui/plus";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -25,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { errorMessage, formatDate } from "@/lib/format";
 import { categoryApi, type CategoryRecord } from "@/lib/categories";
 import { productApi, type ProductRecord } from "@/lib/products";

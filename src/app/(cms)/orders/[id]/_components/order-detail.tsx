@@ -8,7 +8,16 @@ import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChevronLeftIcon } from "@/components/ui/chevron-left";
+import { FileTextIcon } from "@/components/ui/file-text";
+import { KeyIcon } from "@/components/ui/key";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage, formatDateTime } from "@/lib/format";
@@ -19,7 +28,8 @@ import {
   type OrderRecord,
 } from "@/lib/order-validation";
 import { formatOrderNumber, orderApi } from "@/lib/orders";
-import { OrderStatusBadge } from "../../_components/order-status-badge";
+import { vpnServerApi, type VpnServerRecord } from "@/lib/vpn-servers";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 
 const REJECTION_PRESETS = [
   "Payment not received",
@@ -40,6 +50,11 @@ export function OrderDetail({ id }: { id: string }) {
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [action, setAction] = useState<"approve" | "reject" | null>(null);
   const [confirm, setConfirm] = useState<"approve" | "reject" | null>(null);
+  const [servers, setServers] = useState<VpnServerRecord[]>([]);
+  const [serverId, setServerId] = useState("");
+  const [serversLoading, setServersLoading] = useState(true);
+
+  const isOutline = order?.product.fulfillmentType === "OUTLINE_VPN";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,12 +77,44 @@ export function OrderDetail({ id }: { id: string }) {
   const pending = order?.status === "PENDING";
   const busy = action !== null;
 
+  // Load the pool of servers the admin can issue an Outline key on. State is set
+  // only in the async callbacks (serversLoading starts true), so the effect body
+  // stays free of a synchronous setState.
+  useEffect(() => {
+    if (!pending || !isOutline) return;
+    const controller = new AbortController();
+    vpnServerApi
+      .list(controller.signal)
+      .then((list) => {
+        if (controller.signal.aborted) return;
+        setServers(list.filter((server) => server.status === "ACTIVE"));
+      })
+      .catch(() => {
+        // Active servers simply won't load; approval surfaces the error.
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setServersLoading(false);
+      });
+    return () => controller.abort();
+  }, [pending, isOutline]);
+
   // Validate before confirming, so the admin isn't asked to confirm an invalid action.
   function requestApprove() {
-    const parsed = approveOrderSchema.safeParse({ deliveredContent });
-    if (!parsed.success) {
-      setDeliveryError(parsed.error.issues[0]?.message ?? "Enter the delivery content.");
-      return;
+    if (isOutline) {
+      if (!serverId) {
+        setDeliveryError(
+          servers.length === 0
+            ? "No active VPN server available. Activate one first."
+            : "Select a server to issue the key on.",
+        );
+        return;
+      }
+    } else {
+      const parsed = approveOrderSchema.safeParse({ deliveredContent });
+      if (!parsed.success) {
+        setDeliveryError(parsed.error.issues[0]?.message ?? "Enter the delivery content.");
+        return;
+      }
     }
     setConfirm("approve");
   }
@@ -92,7 +139,10 @@ export function OrderDetail({ id }: { id: string }) {
     try {
       const updated =
         which === "approve"
-          ? await orderApi.approve(id, deliveredContent.trim())
+          ? await orderApi.approve(
+              id,
+              isOutline ? { serverId } : { deliveredContent: deliveredContent.trim() },
+            )
           : await orderApi.reject(id, rejectionReason.trim() || undefined);
       setOrder(updated);
       setConfirm(null);
@@ -237,25 +287,100 @@ export function OrderDetail({ id }: { id: string }) {
             ) : null}
 
             {pending ? (
-              <Card className="rounded-xl border border-border bg-card py-6 shadow-sm ring-0">
-                <CardContent className="space-y-4 px-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="delivered-content">Delivery content</Label>
-                    <Textarea
-                      id="delivered-content"
-                      rows={4}
-                      value={deliveredContent}
-                      disabled={busy}
-                      aria-invalid={Boolean(deliveryError)}
-                      onChange={(event) => {
-                        setDeliveredContent(event.target.value);
-                        if (deliveryError) setDeliveryError(null);
-                      }}
-                    />
-                    {deliveryError ? (
-                      <p className="text-xs text-destructive">{deliveryError}</p>
-                    ) : null}
+              <Card className="mb-20 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-sm ring-0">
+                <CardContent className="px-0">
+                  <div className="flex items-start gap-3 border-b border-border px-6 py-4">
+                    <span
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+                        isOutline
+                          ? "bg-brand/10 text-brand"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {isOutline ? (
+                        <KeyIcon size={18} />
+                      ) : (
+                        <FileTextIcon size={18} />
+                      )}
+                    </span>
+                    <div className="space-y-0.5">
+                      <p className="font-heading text-sm font-semibold">
+                        {isOutline ? "Outline access key" : "Delivery content"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {isOutline
+                          ? "A unique key is generated and delivered to the buyer automatically on approval."
+                          : "What the buyer receives after approval — a key, credentials, or instructions."}
+                      </p>
+                    </div>
                   </div>
+
+                  {isOutline ? (
+                    <div className="space-y-2 px-6 py-5">
+                      <Label htmlFor="vpn-server">Issue on server</Label>
+                      <Select
+                        value={serverId}
+                        onValueChange={(value) => {
+                          setServerId(value ?? "");
+                          if (deliveryError) setDeliveryError(null);
+                        }}
+                        disabled={busy || serversLoading || servers.length === 0}
+                      >
+                        <SelectTrigger
+                          id="vpn-server"
+                          className="h-11 w-full"
+                          aria-invalid={Boolean(deliveryError)}
+                        >
+                          <SelectValue
+                            placeholder={
+                              serversLoading
+                                ? "Loading servers…"
+                                : servers.length === 0
+                                  ? "No active servers available"
+                                  : "Select a server"
+                            }
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {servers.map((server) => (
+                            <SelectItem key={server.id} value={server.id}>
+                              {server.name}
+                              <span className="ml-2 text-xs text-muted-foreground">
+                                {server.host}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {deliveryError ? (
+                        <p className="text-xs text-destructive">{deliveryError}</p>
+                      ) : servers.length === 0 && !serversLoading ? (
+                        <p className="text-xs text-muted-foreground">
+                          Add or activate a server under VPN Management first.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="space-y-2 px-6 py-5">
+                      <Label htmlFor="delivered-content">Message to buyer</Label>
+                      <Textarea
+                        id="delivered-content"
+                        rows={9}
+                        className="min-h-48"
+                        placeholder="Paste the access key, account credentials, or setup instructions the buyer should receive…"
+                        value={deliveredContent}
+                        disabled={busy}
+                        aria-invalid={Boolean(deliveryError)}
+                        onChange={(event) => {
+                          setDeliveredContent(event.target.value);
+                          if (deliveryError) setDeliveryError(null);
+                        }}
+                      />
+                      {deliveryError ? (
+                        <p className="text-xs text-destructive">{deliveryError}</p>
+                      ) : null}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ) : order.status === "APPROVED" ? (
@@ -337,7 +462,9 @@ export function OrderDetail({ id }: { id: string }) {
         description={
           confirm === "reject"
             ? undefined
-            : "The delivery content will be sent to the buyer and the product marked as delivered. This can't be undone."
+            : isOutline
+              ? "A unique Outline access key will be generated and delivered to the buyer. This can't be undone."
+              : "The delivery content will be sent to the buyer and the product marked as delivered. This can't be undone."
         }
         confirmLabel={confirm === "reject" ? "Reject" : "Approve"}
         destructive={confirm === "reject"}

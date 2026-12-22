@@ -29,6 +29,7 @@ export const orderRecordSchema = z.object({
     id: z.string(),
     name: z.string(),
     image: z.string(),
+    fulfillmentType: z.enum(["MANUAL", "OUTLINE_VPN"]),
   }),
   customer: z.object({
     id: z.string(),
@@ -49,6 +50,7 @@ export const orderListQuerySchema = z.object({
     .pipe(z.coerce.number<string>().int().max(100))
     .default(10),
   status: orderStatusSchema.optional(),
+  customerId: z.string().trim().min(1).max(128).optional(),
   productId: z.string().trim().min(1).max(128).optional(),
   search: z.string().trim().min(1).max(100).optional(),
 });

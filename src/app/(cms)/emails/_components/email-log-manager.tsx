@@ -5,7 +5,6 @@ import { ErrorState } from "@/components/error-state";
 import { ListPagination } from "@/components/list-pagination";
 import { StatusBadge, type BadgeTone } from "@/components/status-badge";
 import { Empty } from "@/components/ui/empty";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -15,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import {
   EMAIL_TYPE_LABELS,

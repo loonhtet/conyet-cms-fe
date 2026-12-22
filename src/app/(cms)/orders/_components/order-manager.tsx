@@ -14,7 +14,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ListPagination } from "@/components/list-pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -24,12 +23,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { errorMessage, formatDate } from "@/lib/format";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { errorMessage, formatDateTime } from "@/lib/format";
 import { formatKyat } from "@/lib/money";
 import type { OrderRecord, OrderStatus } from "@/lib/order-validation";
 import { formatOrderNumber, orderApi } from "@/lib/orders";
 import { productApi } from "@/lib/products";
-import { OrderStatusBadge } from "./order-status-badge";
+import { OrderStatusBadge } from "@/components/order-status-badge";
 
 const PAGE_SIZE = 10;
 
@@ -267,7 +267,7 @@ export function OrderManager() {
                       <OrderStatusBadge status={order.status} />
                     </TableCell>
                     <TableCell className="px-6 py-4 text-right text-muted-foreground">
-                      {formatDate(order.createdAt)}
+                      {formatDateTime(order.createdAt)}
                     </TableCell>
                   </TableRow>
                 ))}

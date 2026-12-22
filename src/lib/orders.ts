@@ -18,6 +18,7 @@ const endpoint = (path = "") =>
 
 export type OrderListFilters = {
   status?: OrderStatus;
+  customerId?: string;
   productId?: string;
   search?: string;
   signal?: AbortSignal;
@@ -27,6 +28,7 @@ export const orderApi = {
   list: (page = 1, limit = 10, filters: OrderListFilters = {}) => {
     const query = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (filters.status) query.set("status", filters.status);
+    if (filters.customerId) query.set("customerId", filters.customerId);
     if (filters.productId) query.set("productId", filters.productId);
     if (filters.search) query.set("search", filters.search);
     return api
@@ -41,11 +43,12 @@ export const orderApi = {
     api
       .get<OrderStats>(endpoint("/stats"), { signal })
       .then((result) => result.data),
-  approve: (id: string, deliveredContent: string) =>
+  approve: (
+    id: string,
+    input: { deliveredContent?: string; serverId?: string },
+  ) =>
     api
-      .post<OrderRecord>(endpoint(`/${encodeURIComponent(id)}/approve`), {
-        deliveredContent,
-      })
+      .post<OrderRecord>(endpoint(`/${encodeURIComponent(id)}/approve`), input)
       .then((result) => result.data),
   reject: (id: string, rejectionReason?: string) =>
     api

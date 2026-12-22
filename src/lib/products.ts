@@ -1,5 +1,10 @@
 import { api } from "./api";
-import type { PlanInterval, ProductList, ProductRecord } from "./product-validation";
+import type {
+  PlanInterval,
+  ProductFulfillment,
+  ProductList,
+  ProductRecord,
+} from "./product-validation";
 
 export type { ProductRecord, ProductList };
 
@@ -19,6 +24,7 @@ export type ProductWrite = {
   description: string;
   data: string;
   categoryId: string;
+  fulfillmentType: ProductFulfillment;
   plans: ProductWritePlan[];
   /** Omit on update to keep the current image. */
   image?: File | null;
@@ -33,6 +39,7 @@ export function buildProductFormData(input: ProductWrite): FormData {
   form.append("description", input.description);
   form.append("data", input.data);
   form.append("categoryId", input.categoryId);
+  form.append("fulfillmentType", input.fulfillmentType);
   form.append("plans", JSON.stringify(input.plans));
   if (input.image) form.append("image", input.image);
   if (input.galleryImages) {
