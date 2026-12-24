@@ -30,7 +30,12 @@ export const orderRecordSchema = z.object({
     id: z.string(),
     name: z.string(),
     image: z.string(),
-    fulfillmentType: z.enum(["MANUAL", "OUTLINE_VPN", "TELEGRAM_PREMIUM"]),
+    fulfillmentType: z.enum([
+      "MANUAL",
+      "OUTLINE_VPN",
+      "TELEGRAM_PREMIUM",
+      "TELEGRAM_STARS",
+    ]),
   }),
   customer: z.object({
     id: z.string(),

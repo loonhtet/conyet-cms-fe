@@ -32,9 +32,11 @@ import { formatOrderNumber, orderApi } from "@/lib/orders";
 import { vpnServerApi, type VpnServerRecord } from "@/lib/vpn-servers";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 
-/** Delivery preset for a gifted Premium order. Like REJECTION_PRESETS, the label is the text. */
-const telegramDeliveryPreset = (username: string) =>
-  `Telegram Premium is now active on @${username}`;
+/** Delivery preset for a Telegram gift. Like REJECTION_PRESETS, the label is the text. */
+const telegramDeliveryPreset = (username: string, stars: boolean) =>
+  stars
+    ? `Your Stars have been sent to @${username}`
+    : `Telegram Premium is now active on @${username}`;
 
 const REJECTION_PRESETS = [
   "Payment not received",
@@ -62,8 +64,11 @@ export function OrderDetail({ id }: { id: string }) {
   const isOutline = order?.product.fulfillmentType === "OUTLINE_VPN";
   const isTelegramPremium =
     order?.product.fulfillmentType === "TELEGRAM_PREMIUM";
+  const isTelegramStars = order?.product.fulfillmentType === "TELEGRAM_STARS";
+  // Both Telegram products are gifted to a username and delivered by hand.
+  const isTelegramGift = isTelegramPremium || isTelegramStars;
   const telegramMessage = order?.telegramUsername
-    ? telegramDeliveryPreset(order.telegramUsername)
+    ? telegramDeliveryPreset(order.telegramUsername, isTelegramStars)
     : null;
 
   useEffect(() => {
@@ -89,8 +94,11 @@ export function OrderDetail({ id }: { id: string }) {
         title: "Outline access key",
         hint: "A unique key is generated and delivered to the buyer automatically on approval.",
       }
-    : isTelegramPremium
-      ? { title: "Telegram Premium gift", hint: "" }
+    : isTelegramGift
+      ? {
+          title: isTelegramStars ? "Telegram Stars gift" : "Telegram Premium gift",
+          hint: "",
+        }
       : {
           title: "Delivery content",
           hint: "What the buyer receives after approval — a key, credentials, or instructions.",
@@ -329,14 +337,14 @@ export function OrderDetail({ id }: { id: string }) {
                   >
                     <span
                       className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-                        isOutline || isTelegramPremium
+                        isOutline || isTelegramGift
                           ? "bg-brand/10 text-brand"
                           : "bg-muted text-muted-foreground"
                       }`}
                     >
                       {isOutline ? (
                         <KeyIcon size={18} />
-                      ) : isTelegramPremium ? (
+                      ) : isTelegramGift ? (
                         <AtSignIcon size={18} />
                       ) : (
                         <FileTextIcon size={18} />
@@ -401,7 +409,7 @@ export function OrderDetail({ id }: { id: string }) {
                     </div>
                   ) : (
                     <div className="space-y-2 px-6 py-5">
-                      {isTelegramPremium && order.telegramUsername ? (
+                      {isTelegramGift && order.telegramUsername ? (
                         <div className="mb-5 space-y-2 rounded-lg border border-brand/30 bg-brand/5 p-4">
                           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                             Recipient
@@ -423,7 +431,7 @@ export function OrderDetail({ id }: { id: string }) {
                         rows={9}
                         className="min-h-48"
                         placeholder={
-                          isTelegramPremium
+                          isTelegramGift
                             ? ""
                             : "Paste the access key, account credentials, or setup instructions the buyer should receive…"
                         }
@@ -438,7 +446,7 @@ export function OrderDetail({ id }: { id: string }) {
                       {deliveryError ? (
                         <p className="text-xs text-destructive">{deliveryError}</p>
                       ) : null}
-                      {isTelegramPremium && telegramMessage ? (
+                      {isTelegramGift && telegramMessage ? (
                         <div className="flex flex-wrap gap-2 pt-1">
                           <Button
                             type="button"
