@@ -38,12 +38,19 @@ export const vpnServerCertSha256Schema = z
   .trim()
   .regex(/^[0-9a-f]{64}$/i, "Fingerprint must be 64 hex characters");
 
+export const VPN_SERVER_NOTE_LIMIT = 2000;
+export const vpnServerNoteSchema = z
+  .string()
+  .trim()
+  .max(VPN_SERVER_NOTE_LIMIT, `Note must be ${VPN_SERVER_NOTE_LIMIT} characters or fewer`);
+
 // Create: every connection detail is required.
 export const vpnServerCreateSchema = z.object({
   name: vpnServerNameSchema,
   apiUrl: vpnServerApiUrlSchema,
   certSha256: vpnServerCertSha256Schema,
   status: vpnServerStatusSchema,
+  note: vpnServerNoteSchema,
 });
 export type VpnServerCreateInput = z.infer<typeof vpnServerCreateSchema>;
 
@@ -55,6 +62,7 @@ export const vpnServerUpdateSchema = z
     apiUrl: vpnServerApiUrlSchema.optional(),
     certSha256: vpnServerCertSha256Schema.optional(),
     status: vpnServerStatusSchema.optional(),
+    note: vpnServerNoteSchema.optional(),
   })
   .refine((fields) => Object.keys(fields).length > 0, "Provide at least one field to update");
 
@@ -63,6 +71,7 @@ export const vpnServerRecordSchema = z.object({
   name: z.string(),
   host: z.string(),
   status: vpnServerStatusSchema,
+  note: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

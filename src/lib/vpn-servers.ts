@@ -21,6 +21,7 @@ export type VpnServerWrite = {
   apiUrl?: string;
   certSha256?: string;
   status?: VpnServerStatus;
+  note?: string;
 };
 
 // Same-origin route handlers add the admin session token, which is http-only.

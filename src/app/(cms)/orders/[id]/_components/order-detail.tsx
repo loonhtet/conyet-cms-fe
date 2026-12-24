@@ -395,6 +395,15 @@ export function OrderDetail({ id }: { id: string }) {
                       Expires {formatDateTime(order.expiresAt)}
                     </p>
                   ) : null}
+                  {order.reviewedBy && order.reviewedAt ? (
+                    <p className="pt-1 text-xs text-muted-foreground">
+                      Approved by{" "}
+                      <span className="font-medium text-foreground">
+                        {order.reviewedBy.name}
+                      </span>{" "}
+                      on {formatDateTime(order.reviewedAt)}
+                    </p>
+                  ) : null}
                 </CardContent>
               </Card>
             ) : (

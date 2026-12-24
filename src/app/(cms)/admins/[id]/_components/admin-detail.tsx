@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { ChevronLeftIcon } from "@/components/ui/chevron-left";
+import { DeleteIcon } from "@/components/ui/delete";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +38,8 @@ export function AdminDetail({
   const [archivedAt, setArchivedAt] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const {
     register,
@@ -91,6 +94,19 @@ export function AdminDetail({
     }
   }
 
+  async function handleDelete() {
+    setDeleting(true);
+    try {
+      await adminApi.remove(id);
+      toast.add({ type: "success", title: "Admin deleted.", timeout: 4000 });
+      router.push("/admins");
+    } catch {
+      // The backend message (e.g. not archived) surfaces via the global toast.
+      setDeleting(false);
+      setDeleteOpen(false);
+    }
+  }
+
   const onSubmit = handleSubmit(async (values) => {
     setSaveError(null);
     try {
@@ -116,17 +132,33 @@ export function AdminDetail({
           </h1>
           <p className="mt-2 text-muted-foreground">{subtitle}</p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className="h-10 px-4 text-muted-foreground hover:text-foreground"
-          loading={archiving}
-          disabled={archiving || isSubmitting || loading || Boolean(loadError)}
-          onClick={() => setConfirmOpen(true)}
-        >
-          {archivedAt ? "Unarchive" : "Archive"}
-        </Button>
+        <div className="flex items-center gap-2">
+          {archivedAt ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="h-10 gap-2 px-4 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              loading={deleting}
+              disabled={deleting || archiving || isSubmitting || loading || Boolean(loadError)}
+              onClick={() => setDeleteOpen(true)}
+            >
+              <DeleteIcon size={16} />
+              Delete
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="h-10 px-4 text-muted-foreground hover:text-foreground"
+            loading={archiving}
+            disabled={archiving || deleting || isSubmitting || loading || Boolean(loadError)}
+            onClick={() => setConfirmOpen(true)}
+          >
+            {archivedAt ? "Unarchive" : "Archive"}
+          </Button>
+        </div>
       </header>
       <section className="w-full max-w-4xl space-y-5 pb-6">
         {saveError ? (
@@ -179,7 +211,7 @@ export function AdminDetail({
                   className="h-11"
                   maxLength={ADMIN_NAME_LIMIT}
                   placeholder="e.g. Jane Doe"
-                  disabled={isSubmitting}
+                  disabled
                   aria-invalid={Boolean(errors.name)}
                   aria-describedby={
                     errors.name ? "admin-detail-name-error" : undefined
@@ -203,7 +235,7 @@ export function AdminDetail({
                   type="email"
                   className="h-11"
                   placeholder="e.g. admin@conyet.com"
-                  disabled={isSubmitting}
+                  disabled
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={
                     errors.email ? "admin-detail-email-error" : undefined
@@ -261,6 +293,19 @@ export function AdminDetail({
         confirmLabel={archivedAt ? "Unarchive" : "Archive"}
         loading={archiving}
         onConfirm={handleArchiveToggle}
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={(next) => {
+          if (!next && !deleting) setDeleteOpen(false);
+        }}
+        title="Delete this admin?"
+        description="This permanently deletes the archived admin account. This can't be undone."
+        confirmLabel="Delete"
+        destructive
+        loading={deleting}
+        onConfirm={handleDelete}
       />
     </form>
   );

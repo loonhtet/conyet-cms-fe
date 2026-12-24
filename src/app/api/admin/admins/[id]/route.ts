@@ -53,3 +53,16 @@ export async function PATCH(
   }
   return routeSuccess(resParsed.data, "Admin updated.");
 }
+
+export async function DELETE(
+  request: NextRequest,
+  context: RouteContext<"/api/admin/admins/[id]">,
+) {
+  if (hasForeignOrigin(request)) return routeFailure("Invalid origin.", 403);
+  const { id } = await context.params;
+  const result = await adminRouteRequest<unknown>(
+    `admins/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+  return result.error ?? routeSuccess(null, "Admin deleted.");
+}

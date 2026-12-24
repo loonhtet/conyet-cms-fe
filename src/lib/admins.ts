@@ -49,6 +49,8 @@ export const adminApi = {
         { toast: false },
       )
       .then((result) => result.data),
+  remove: (id: string) =>
+    api.delete<null>(endpoint(`/${encodeURIComponent(id)}`), { toast: false }),
   changePassword: (input: { currentPassword: string; newPassword: string }) =>
     api.post<null>(
       `${window.location.origin}/api/admin/auth/change-password`,

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ChevronLeftIcon } from "@/components/ui/chevron-left";
 import { DeleteIcon } from "@/components/ui/delete";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -28,6 +29,7 @@ import {
 } from "@/lib/vpn-servers";
 import {
   VPN_SERVER_NAME_LIMIT,
+  VPN_SERVER_NOTE_LIMIT,
   VPN_STATUS_LABELS,
   vpnServerCreateSchema,
   vpnServerStatuses,
@@ -38,6 +40,7 @@ type FormValues = {
   apiUrl: string;
   certSha256: string;
   status: VpnServerStatus;
+  note: string;
 };
 
 export function VpnServerForm({
@@ -69,7 +72,7 @@ export function VpnServerForm({
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(vpnServerCreateSchema),
-    defaultValues: { name: "", apiUrl: "", certSha256: "", status: "ACTIVE" },
+    defaultValues: { name: "", apiUrl: "", certSha256: "", status: "ACTIVE", note: "" },
   });
 
   useEffect(() => {
@@ -83,6 +86,7 @@ export function VpnServerForm({
           apiUrl: server.apiUrl,
           certSha256: server.certSha256,
           status: server.status,
+          note: server.note ?? "",
         };
         loadedRef.current = values;
         reset(values);
@@ -112,6 +116,7 @@ export function VpnServerForm({
         if (!loaded || values.certSha256 !== loaded.certSha256) {
           patch.certSha256 = values.certSha256;
         }
+        if (!loaded || values.note !== loaded.note) patch.note = values.note;
         if (Object.keys(patch).length > 0) await vpnServerApi.update(id, patch);
         toast.add({ type: "success", title: "Outline server saved.", timeout: 4000 });
       } else {
@@ -213,7 +218,7 @@ export function VpnServerForm({
                 id="vpn-api-url"
                 className="h-11 font-mono text-sm"
                 placeholder="https://host:port/secret"
-                disabled={busy}
+                disabled={busy || isEdit}
                 aria-invalid={Boolean(errors.apiUrl)}
                 aria-describedby={
                   errors.apiUrl ? "vpn-api-url-error" : undefined
@@ -235,7 +240,7 @@ export function VpnServerForm({
                 id="vpn-cert"
                 className="h-11 font-mono text-sm"
                 placeholder="64 hex characters"
-                disabled={busy}
+                disabled={busy || isEdit}
                 aria-invalid={Boolean(errors.certSha256)}
                 aria-describedby={errors.certSha256 ? "vpn-cert-error" : undefined}
                 {...register("certSha256")}
@@ -271,6 +276,22 @@ export function VpnServerForm({
                   </Select>
                 )}
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="vpn-note">Note</Label>
+              <Textarea
+                id="vpn-note"
+                rows={7}
+                className="min-h-40"
+                maxLength={VPN_SERVER_NOTE_LIMIT}
+                disabled={busy}
+                aria-invalid={Boolean(errors.note)}
+                {...register("note")}
+              />
+              {errors.note?.message ? (
+                <p className="text-xs text-destructive">{errors.note.message}</p>
+              ) : null}
             </div>
           </div>
         )}

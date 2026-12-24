@@ -29,6 +29,8 @@ export const emailLogListQuerySchema = z.object({
     .regex(/^[1-9]\d*$/)
     .pipe(z.coerce.number<string>().int().max(100))
     .default(10),
+  status: emailLogStatusSchema.optional(),
+  search: z.string().trim().min(1).max(100).optional(),
 });
 
 export const emailLogListSchema = z.object({

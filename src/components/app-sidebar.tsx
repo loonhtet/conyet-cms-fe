@@ -135,11 +135,13 @@ export function AppSidebar({ admin }: { admin: CurrentAdmin }) {
                 {admin.email}
               </p>
             </div>
-            <ChevronDownIcon
-              size={16}
+            {/* Rotate a wrapper span: the animated icon controls its own transform. */}
+            <span
               aria-hidden="true"
               className="shrink-0 text-sidebar-foreground/60 transition-transform group-aria-expanded:rotate-180"
-            />
+            >
+              <ChevronDownIcon size={16} />
+            </span>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="end" className="w-(--anchor-width)">
             <DropdownMenuItem onClick={() => setChangePwOpen(true)}>

@@ -36,6 +36,7 @@ export const orderRecordSchema = z.object({
     name: z.string(),
     email: z.string(),
   }),
+  reviewedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
 });
 
 export const orderListQuerySchema = z.object({
