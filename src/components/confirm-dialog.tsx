@@ -15,7 +15,7 @@ import {
 type ConfirmDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   /** Optional content rendered between the description and the action buttons. */
   children?: ReactNode;

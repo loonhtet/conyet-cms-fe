@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
 import { DeleteIcon } from "@/components/ui/delete";
@@ -17,6 +19,7 @@ import { PlusIcon } from "@/components/ui/plus";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/format";
 import { categoryApi, type CategoryRecord } from "@/lib/categories";
+import { productApi } from "@/lib/products";
 import {
   CATEGORY_NAME_LIMIT,
   categoryFormSchema,
@@ -31,7 +34,15 @@ type Row = {
   saved: CategoryRecord | null;
 };
 
+const PRODUCTS_LISTED = 20;
+
 let draftCount = 0;
+
+type BlockedDelete = {
+  category: CategoryRecord;
+  products: { id: string; name: string }[];
+  total: number;
+};
 
 function rowFromRecord(category: CategoryRecord): Row {
   return { key: category.id, id: category.id, name: category.name, saved: category };
@@ -46,6 +57,9 @@ export function CategoryManager() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [checkingKey, setCheckingKey] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<BlockedDelete | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,10 +102,35 @@ export function CategoryManager() {
     setInvalidKeys((prev) => prev.filter((item) => item !== key));
   };
 
-  const remove = (key: string) => {
+  const remove = async (key: string) => {
     const row = rows.find((candidate) => candidate.key === key);
     if (row?.id && row.saved) {
       const saved = row.saved;
+      // A category with products can't be deleted, so say which ones instead of
+      // queueing a delete the backend will refuse on save.
+      setCheckingKey(key);
+      try {
+        const used = await productApi.list(1, PRODUCTS_LISTED, {
+          categoryId: saved.id,
+        });
+        if (used.items.length > 0) {
+          setBlocked({
+            category: saved,
+            products: used.items.map((product) => ({
+              id: product.id,
+              name: product.name,
+            })),
+            total: used.pagination.total,
+          });
+          return;
+        }
+      } catch {
+        // The failed request is already surfaced as a toast; leave the row alone
+        // rather than queueing a delete we could not check.
+        return;
+      } finally {
+        setCheckingKey(null);
+      }
       setPendingDeletes((pending) =>
         pending.some((item) => item.id === saved.id) ? pending : [...pending, saved],
       );
@@ -270,8 +309,9 @@ export function CategoryManager() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      onClick={() => remove(row.key)}
-                      disabled={saving}
+                      onClick={() => void remove(row.key)}
+                      loading={checkingKey === row.key}
+                      disabled={saving || checkingKey !== null}
                       aria-label={`Delete "${row.name.trim() || `Category ${index + 1}`}"`}
                       className="absolute right-14 top-1/2 -translate-y-1/2 z-10 size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     >
@@ -321,6 +361,45 @@ export function CategoryManager() {
           </Accordion>
         )}
       </section>
+
+      <ConfirmDialog
+        open={blocked !== null}
+        onOpenChange={(next) => {
+          if (!next) setBlocked(null);
+        }}
+        title={
+          <>
+            <span className="font-bold">{blocked?.category.name ?? ""}</span> is
+            still in use
+          </>
+        }
+        description={
+          blocked
+            ? `${blocked.total === 1 ? "1 product uses" : `${blocked.total} products use`} this category. Move ${blocked.total === 1 ? "it" : "them"} to another category first, then delete it.`
+            : undefined
+        }
+        confirmLabel="Go to products"
+        cancelLabel="Close"
+        onConfirm={() => {
+          setBlocked(null);
+          router.push("/products");
+        }}
+      >
+        {blocked ? (
+          <ul className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3">
+            {blocked.products.map((product) => (
+              <li key={product.id} className="truncate text-sm text-foreground">
+                {product.name}
+              </li>
+            ))}
+            {blocked.total > blocked.products.length ? (
+              <li className="pt-1 text-xs text-muted-foreground">
+                and {blocked.total - blocked.products.length} more
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+      </ConfirmDialog>
 
       <div className="sticky bottom-0 z-20 mt-auto -mx-5 -mb-8 border-t border-border bg-background/95 px-5 py-3 backdrop-blur-sm md:-mx-10 md:-mb-10 md:px-10">
         <div className="flex w-full items-center justify-end">
