@@ -56,12 +56,25 @@ export const productImageRecordSchema = z.object({
 
 export type ProductImageRecord = z.infer<typeof productImageRecordSchema>;
 
-export const PRODUCT_FULFILLMENTS = ["MANUAL", "OUTLINE_VPN"] as const;
+export const PRODUCT_FULFILLMENTS = [
+  "MANUAL",
+  "OUTLINE_VPN",
+  "TELEGRAM_PREMIUM",
+] as const;
 export const productFulfillmentSchema = z.enum(PRODUCT_FULFILLMENTS);
 export type ProductFulfillment = z.infer<typeof productFulfillmentSchema>;
 export const PRODUCT_FULFILLMENT_LABELS: Record<ProductFulfillment, string> = {
   MANUAL: "Manual",
   OUTLINE_VPN: "Outline VPN",
+  TELEGRAM_PREMIUM: "Telegram Premium",
+};
+
+/** Shown under the fulfillment select, so only the chosen option is explained. */
+export const PRODUCT_FULFILLMENT_HINTS: Record<ProductFulfillment, string> = {
+  MANUAL: "You send the key or login details yourself.",
+  OUTLINE_VPN: "A VPN key is created and sent automatically.",
+  TELEGRAM_PREMIUM:
+    "Checkout asks for their Telegram username. You gift Premium to it yourself.",
 };
 
 export const productRecordSchema = z.object({

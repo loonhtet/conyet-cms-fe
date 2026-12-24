@@ -14,6 +14,7 @@ export const orderRecordSchema = z.object({
   paymentMethodName: z.string(),
   contactName: z.string(),
   contactEmail: z.string(),
+  telegramUsername: z.string().nullable(),
   transactionId: z.string().nullable(),
   transactionPhoto: z.string().nullable(),
   status: orderStatusSchema,
@@ -29,7 +30,7 @@ export const orderRecordSchema = z.object({
     id: z.string(),
     name: z.string(),
     image: z.string(),
-    fulfillmentType: z.enum(["MANUAL", "OUTLINE_VPN"]),
+    fulfillmentType: z.enum(["MANUAL", "OUTLINE_VPN", "TELEGRAM_PREMIUM"]),
   }),
   customer: z.object({
     id: z.string(),

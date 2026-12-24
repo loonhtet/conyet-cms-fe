@@ -38,6 +38,7 @@ import {
   PLAN_INTERVAL_UNITS,
   PLAN_NAME_LIMIT,
   PRODUCT_DESCRIPTION_LIMIT,
+  PRODUCT_FULFILLMENT_HINTS,
   PRODUCT_FULFILLMENT_LABELS,
   PRODUCT_FULFILLMENTS,
   PRODUCT_GALLERY_MAX,
@@ -67,6 +68,18 @@ function productToForm(product: ProductRecord): ProductFormValues {
     categoryId: product.categoryId,
     fulfillmentType: product.fulfillmentType,
     plans,
+  };
+}
+
+/** Blank create-form values; reused for the initial state and the on-leave reset. */
+function emptyFormValues(): ProductFormValues {
+  return {
+    name: "",
+    description: "",
+    data: "",
+    categoryId: "",
+    fulfillmentType: "MANUAL",
+    plans: [createEmptyPlan(true)],
   };
 }
 
@@ -136,18 +149,12 @@ export function ProductForm({
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
-    defaultValues: {
-      name: "",
-      description: "",
-      data: "",
-      categoryId: "",
-      fulfillmentType: "MANUAL",
-      plans: [createEmptyPlan(true)],
-    },
+    defaultValues: emptyFormValues(),
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: "plans" });
   const plansWatch = watch("plans");
+  const fulfillmentWatch = watch("fulfillmentType");
 
   useEffect(() => {
     return () => {
@@ -155,6 +162,30 @@ export function ProductForm({
       galleryUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
+
+  // cacheComponents keeps this form's React instance alive between visits, so its
+  // draft state survives navigation. For the create form, clear every field when
+  // leaving the page so returning to it starts from a blank form.
+  useEffect(() => {
+    if (isEdit) return;
+    return () => {
+      reset(emptyFormValues());
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+      galleryUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      galleryUrlsRef.current = [];
+      setPendingFile(null);
+      setPreviewUrl(null);
+      setGalleryItems([]);
+      setGalleryDirty(false);
+      setSaveError(null);
+      setPlansError(null);
+      setImageError(null);
+      setGalleryError(null);
+    };
+  }, [isEdit, reset]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -489,81 +520,83 @@ export function ProductForm({
                   ) : null}
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="product-category">Category</Label>
-                  <Controller
-                    control={control}
-                    name="categoryId"
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        disabled={busy || categories.length === 0}
-                      >
-                        <SelectTrigger
-                          id="product-category"
-                          className="h-11 w-full"
-                          aria-invalid={Boolean(errors.categoryId)}
+                <div className="grid gap-6 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="product-category">Category</Label>
+                    <Controller
+                      control={control}
+                      name="categoryId"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={busy || categories.length === 0}
                         >
-                          <SelectValue placeholder="Select a category" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {categories.map((category) => (
-                            <SelectItem key={category.id} value={category.id}>
-                              {category.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {categories.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      No categories yet.{" "}
-                      <Link href="/categories" className="text-primary underline">
-                        Create one first
-                      </Link>
-                      .
-                    </p>
-                  ) : null}
-                  {errors.categoryId?.message ? (
-                    <p className="text-xs text-destructive">
-                      {errors.categoryId.message}
-                    </p>
-                  ) : null}
-                </div>
+                          <SelectTrigger
+                            id="product-category"
+                            className="h-11 w-full"
+                            aria-invalid={Boolean(errors.categoryId)}
+                          >
+                            <SelectValue placeholder="Select a category" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {categories.map((category) => (
+                              <SelectItem key={category.id} value={category.id}>
+                                {category.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {categories.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        No categories yet.{" "}
+                        <Link href="/categories" className="text-primary underline">
+                          Create one first
+                        </Link>
+                        .
+                      </p>
+                    ) : null}
+                    {errors.categoryId?.message ? (
+                      <p className="text-xs text-destructive">
+                        {errors.categoryId.message}
+                      </p>
+                    ) : null}
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="product-fulfillment">Fulfillment</Label>
-                  <Controller
-                    control={control}
-                    name="fulfillmentType"
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        disabled={busy}
-                      >
-                        <SelectTrigger
-                          id="product-fulfillment"
-                          className="h-11 w-full"
+                  <div className="space-y-2">
+                    <Label htmlFor="product-fulfillment">Fulfillment</Label>
+                    <Controller
+                      control={control}
+                      name="fulfillmentType"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={busy}
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {PRODUCT_FULFILLMENTS.map((type) => (
-                            <SelectItem key={type} value={type}>
-                              {PRODUCT_FULFILLMENT_LABELS[type]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Outline VPN generates a unique access key automatically when
-                    an order is approved.
-                  </p>
+                          <SelectTrigger
+                            id="product-fulfillment"
+                            className="h-11 w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {PRODUCT_FULFILLMENTS.map((type) => (
+                              <SelectItem key={type} value={type}>
+                                {PRODUCT_FULFILLMENT_LABELS[type]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      How the buyer gets this product.{" "}
+                      {PRODUCT_FULFILLMENT_HINTS[fulfillmentWatch]}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="space-y-2">

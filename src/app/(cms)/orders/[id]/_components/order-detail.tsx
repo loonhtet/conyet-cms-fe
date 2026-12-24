@@ -8,6 +8,7 @@ import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChevronLeftIcon } from "@/components/ui/chevron-left";
+import { AtSignIcon } from "@/components/ui/at-sign";
 import { FileTextIcon } from "@/components/ui/file-text";
 import { KeyIcon } from "@/components/ui/key";
 import { Label } from "@/components/ui/label";
@@ -30,6 +31,10 @@ import {
 import { formatOrderNumber, orderApi } from "@/lib/orders";
 import { vpnServerApi, type VpnServerRecord } from "@/lib/vpn-servers";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+
+/** Delivery preset for a gifted Premium order. Like REJECTION_PRESETS, the label is the text. */
+const telegramDeliveryPreset = (username: string) =>
+  `Telegram Premium is now active on @${username}`;
 
 const REJECTION_PRESETS = [
   "Payment not received",
@@ -55,6 +60,11 @@ export function OrderDetail({ id }: { id: string }) {
   const [serversLoading, setServersLoading] = useState(true);
 
   const isOutline = order?.product.fulfillmentType === "OUTLINE_VPN";
+  const isTelegramPremium =
+    order?.product.fulfillmentType === "TELEGRAM_PREMIUM";
+  const telegramMessage = order?.telegramUsername
+    ? telegramDeliveryPreset(order.telegramUsername)
+    : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,6 +83,18 @@ export function OrderDetail({ id }: { id: string }) {
       });
     return () => controller.abort();
   }, [id]);
+
+  const delivery = isOutline
+    ? {
+        title: "Outline access key",
+        hint: "A unique key is generated and delivered to the buyer automatically on approval.",
+      }
+    : isTelegramPremium
+      ? { title: "Telegram Premium gift", hint: "" }
+      : {
+          title: "Delivery content",
+          hint: "What the buyer receives after approval — a key, credentials, or instructions.",
+        };
 
   const pending = order?.status === "PENDING";
   const busy = action !== null;
@@ -202,6 +224,17 @@ export function OrderDetail({ id }: { id: string }) {
                     <p className="text-sm text-muted-foreground">
                       {order.contactEmail}
                     </p>
+                    {order.telegramUsername ? (
+                      <a
+                        href={`https://t.me/${order.telegramUsername}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                      >
+                        <AtSignIcon size={14} />
+                        {order.telegramUsername}
+                      </a>
+                    ) : null}
                   </div>
                   <div className="space-y-1.5 sm:text-right">
                     <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -289,29 +322,35 @@ export function OrderDetail({ id }: { id: string }) {
             {pending ? (
               <Card className="mb-20 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-sm ring-0">
                 <CardContent className="px-0">
-                  <div className="flex items-start gap-3 border-b border-border px-6 py-4">
+                  <div
+                    className={`flex gap-3 border-b border-border px-6 py-4 ${
+                      delivery.hint ? "items-start" : "items-center"
+                    }`}
+                  >
                     <span
                       className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-                        isOutline
+                        isOutline || isTelegramPremium
                           ? "bg-brand/10 text-brand"
                           : "bg-muted text-muted-foreground"
                       }`}
                     >
                       {isOutline ? (
                         <KeyIcon size={18} />
+                      ) : isTelegramPremium ? (
+                        <AtSignIcon size={18} />
                       ) : (
                         <FileTextIcon size={18} />
                       )}
                     </span>
                     <div className="space-y-0.5">
                       <p className="font-heading text-sm font-semibold">
-                        {isOutline ? "Outline access key" : "Delivery content"}
+                        {delivery.title}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {isOutline
-                          ? "A unique key is generated and delivered to the buyer automatically on approval."
-                          : "What the buyer receives after approval — a key, credentials, or instructions."}
-                      </p>
+                      {delivery.hint ? (
+                        <p className="text-xs text-muted-foreground">
+                          {delivery.hint}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -362,12 +401,32 @@ export function OrderDetail({ id }: { id: string }) {
                     </div>
                   ) : (
                     <div className="space-y-2 px-6 py-5">
+                      {isTelegramPremium && order.telegramUsername ? (
+                        <div className="mb-5 space-y-2 rounded-lg border border-brand/30 bg-brand/5 p-4">
+                          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                            Recipient
+                          </p>
+                          <a
+                            href={`https://t.me/${order.telegramUsername}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-mono text-base font-semibold text-brand hover:underline"
+                          >
+                            <AtSignIcon size={16} />
+                            {order.telegramUsername}
+                          </a>
+                        </div>
+                      ) : null}
                       <Label htmlFor="delivered-content">Message to buyer</Label>
                       <Textarea
                         id="delivered-content"
                         rows={9}
                         className="min-h-48"
-                        placeholder="Paste the access key, account credentials, or setup instructions the buyer should receive…"
+                        placeholder={
+                          isTelegramPremium
+                            ? ""
+                            : "Paste the access key, account credentials, or setup instructions the buyer should receive…"
+                        }
                         value={deliveredContent}
                         disabled={busy}
                         aria-invalid={Boolean(deliveryError)}
@@ -378,6 +437,22 @@ export function OrderDetail({ id }: { id: string }) {
                       />
                       {deliveryError ? (
                         <p className="text-xs text-destructive">{deliveryError}</p>
+                      ) : null}
+                      {isTelegramPremium && telegramMessage ? (
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              setDeliveredContent(telegramMessage);
+                              if (deliveryError) setDeliveryError(null);
+                            }}
+                          >
+                            {telegramMessage}
+                          </Button>
+                        </div>
                       ) : null}
                     </div>
                   )}
@@ -448,7 +523,7 @@ export function OrderDetail({ id }: { id: string }) {
             <Button
               type="button"
               size="lg"
-              className="h-10 w-28 px-4"
+              className="h-10 w-28 bg-brand px-4 text-background hover:bg-brand/90"
               loading={action === "approve"}
               disabled={busy}
               onClick={requestApprove}
