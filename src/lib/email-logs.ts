@@ -33,4 +33,6 @@ export const EMAIL_TYPE_LABELS: Record<EmailLogType, string> = {
   ADMIN_INVITE: "Admin invite",
   PASSWORD_RESET_ADMIN: "Password reset (admin)",
   PASSWORD_RESET_CUSTOMER: "Password reset (customer)",
+  ORDER_DELIVERED: "Order delivered",
+  EXPIRY_REMINDER: "Expiry reminder",
 };

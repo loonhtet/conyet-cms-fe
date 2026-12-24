@@ -4,6 +4,8 @@ export const emailLogTypeSchema = z.enum([
   "ADMIN_INVITE",
   "PASSWORD_RESET_ADMIN",
   "PASSWORD_RESET_CUSTOMER",
+  "ORDER_DELIVERED",
+  "EXPIRY_REMINDER",
 ]);
 
 export const emailLogStatusSchema = z.enum(["SENT", "FAILED", "SKIPPED"]);
