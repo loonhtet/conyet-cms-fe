@@ -44,6 +44,9 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
   },
   {
     label: "System",
-    children: [{ label: "Emails", href: "/emails" }],
+    children: [
+      { label: "Emails", href: "/emails" },
+      { label: "Log", href: "/logs" },
+    ],
   },
 ];
