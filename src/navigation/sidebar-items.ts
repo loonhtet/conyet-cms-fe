@@ -25,13 +25,6 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    label: "Finance & Transactions",
-    children: [
-      { label: "Orders", href: "/orders" },
-      { label: "Payment Methods", href: "/payment-methods" },
-    ],
-  },
-  {
     label: "VPN Management",
     children: [{ label: "Outline Servers", href: "/vpn-servers" }],
   },
@@ -40,6 +33,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     children: [
       { label: "Admins", href: "/admins" },
       { label: "Customers", href: "/customers" },
+    ],
+  },
+  {
+    label: "Finance & Transactions",
+    children: [
+      { label: "Orders", href: "/orders" },
+      { label: "Payment Methods", href: "/payment-methods" },
     ],
   },
   {
