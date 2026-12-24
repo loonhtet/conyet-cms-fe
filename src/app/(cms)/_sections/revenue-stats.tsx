@@ -85,14 +85,16 @@ export function RevenueStats() {
         </div>
       </CardHeader>
       <CardContent className="px-6 py-6">
-        <ChartContainer config={chartConfig} className="h-64 w-full">
-          <BarChart accessibilityLayer data={chartData} margin={{ left: 8, right: 8 }}>
+        <ChartContainer config={chartConfig} className="h-64 w-full min-w-0">
+          <BarChart accessibilityLayer data={chartData} margin={{ left: 12, right: 12 }}>
             <CartesianGrid vertical={false} />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} padding={{ left: 44, right: 8 }} />
             <YAxis
               tickLine={false}
               axisLine={false}
-              width={64}
+              mirror
+              width={52}
+              tickMargin={4}
               tickFormatter={(value) => compactKyat(Number(value))}
             />
             <ChartTooltip

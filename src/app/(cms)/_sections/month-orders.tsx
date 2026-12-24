@@ -68,7 +68,7 @@ export function MonthOrders() {
   if (!stats) return null;
 
   return (
-    <Card className="flex h-full flex-col rounded-xl border border-border bg-card shadow-sm ring-0">
+    <Card className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card shadow-sm ring-0">
       <CardHeader className="border-b border-border">
         <h2 className="font-heading text-lg font-semibold">Orders this month</h2>
       </CardHeader>

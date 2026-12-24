@@ -37,7 +37,7 @@ export default async function CmsLayout({ children }: { children: ReactNode }) {
             <ThemeToggle />
           </div>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col px-5 py-8 md:px-10 md:py-10">
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-5 py-8 md:px-10 md:py-10">
           {children}
         </main>
       </SidebarInset>
